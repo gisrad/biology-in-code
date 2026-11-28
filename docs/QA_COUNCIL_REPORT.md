@@ -136,3 +136,65 @@ Run 2026-11-28 08:34–08:40. Round-2 screenshots archived in `...\scratch\v2\`;
 
 **PASS — 7/7 personas, zero open findings.** All round-1 blockers and round-2 residuals are closed and verified with evidence.
 </Content>
+
+---
+
+# Round 4 — Cloudflare Worker Edge parity, CSP and dry-run QA
+
+Run 2026-11-28 08:52–09:08 (two passes; fixes landed between them). Screenshots: `...\brain\8bf2bc9c-...\r4\` (pass 2, current) and `r4\v1\` (pass 1, CSP-blocked basemap). Scripts: `scratch\{edge_audit_final.py,shoot_r4.mjs,steps_r4.json}`.
+
+## Findings raised and resolved
+
+| ID | Severity | Finding | Resolution (verified) |
+|---|---|---|---|
+| R4-1 | **BLOCKER** | `wrangler dev` could not start: `Incorrect type for map entry 'CONTENT_SECURITY_POLICY'`. The entry module `worker/src/index.ts` exported runtime helpers besides `default`. `wrangler deploy --dry-run` and the node tests missed it (tests imported the module directly) | Helpers moved to `worker/src/security.ts`; `index.ts` exports only `default`; new test asserts `Object.keys(module)` = `["default"]`. Worker starts; 12/12 tests |
+| R4-2 | **HIGH** | CSP `connect-src https://*.basemaps.cartocdn.com` does not match the apex `basemaps.cartocdn.com`, so `positron-gl-style/style.json` was blocked on every explorer page (10 of 12 captures); basemap fell back to offline polygons | Apex host added to `img-src`/`connect-src`/`font-src`; test asserts both hosts. Re-run: **0 CSP violations on all 12 captures; live CARTO Positron renders** |
+| R4-3 | **MED** | `npm run dev` (`wrangler dev --port 8787`) looped on HTTPS 308 because `routes` makes the dev request host `bio.transbulent.id` over http | `dev` script now `--local-protocol https`; documented in `docs/DEPLOY_CLOUDFLARE.md`. Verified at `https://127.0.0.1:8787` |
+
+## Round 4 gates
+
+| Gate | Result | Evidence |
+|---|---|---|
+| pytest | **PASS** | 22 passed |
+| Worker `tsc --noEmit` / `node --test` | **PASS** | exit 0 / 12 of 12 |
+| Frontend `tsc` / `build:export` | **PASS** | exit 0 / exit 0, 108 files in `frontend/out` (one earlier attempt failed only because another agent's `next build` clobbered `.next`; the retry passed with nothing else building, and exports now use a separate `.next-export` dir) |
+| `wrangler deploy --dry-run` | **PASS** | exit 0; 124 asset files; Total Upload **492.68 KiB / gzip 132.60 KiB** |
+| Edge API parity (`npm run dev`, 12 endpoints) | **PASS** | 41 checks pass. `total_observations` = 2400 at R4/R5/R6; `PLH-` / `PLH-BOLD:` on detail, search (24/24) and match; 3 corrected taxa 200, 3 old slugs 404; self-match 100 %, 5 %-mutated 95 %; invalid FASTA / CSV / `res=9` → 422; unknown taxon → 404; Dark-Spot formula recomputed on 509 cells, 0 mismatch; `is_synthetic` flagged (102 R5 cells, all N=0); live GBIF hybrid (665) works; warm latency 6–33 ms |
+| CORS | **PASS** | `*.transbulent.id` echoed; `evil.example.com` gets no ACAO; preflight returns 204 with the correct allow headers (denied origin → 204 without ACAO) |
+| Static routes + headers | **PASS** | `/`, `/explorer`, `/explorer?mode=darkspot`, `/explorer/`, `/metodologi`, `/icon.svg`, `/robots.txt`, `/favicon.ico` → 200; `/does-not-exist` → 404 page; every response carries CSP, `nosniff`, HSTS, Referrer-Policy, Permissions-Policy |
+| Browser (Edge, `https://127.0.0.1:8787`, 1440×900 + 390×844) | **PASS** | **0 CSP violations, 0 console errors** (only software-GL driver warnings); self-hosted Plus Jakarta Sans + JetBrains Mono loaded; no horizontal overflow; H3 hexes, Wallace/Weber/Lydekker lines, synthetic-cell badges, FASTA `PLH-` cards and eDNA fly-to with street-level CARTO tiles all render; navbar CTA "Coupling API" |
+| Cleanup | **DONE** | `wrangler dev` / workerd and headless Edge terminated; ports 8787, 9333, 3000, 8000, 8001 free |
+
+Note: `Circular-Loom` in the loaded-font list is injected by a Loom extension in the test browser profile, not by the app.
+
+## R4 residual (non-blocking, LOW)
+- `tests/worker.test.mjs` imports modules directly, which is how R4-1 slipped through. Consider a CI step that boots `wrangler dev` and curls `/api/v1/health`; the new `Object.keys` assertion already guards the specific failure.
+- `/favicon.ico` serves `icon.svg` content with `image/svg+xml` (fine for modern browsers).
+
+## Final verdict (Round 4)
+
+**PASS — Worker Edge bundle is deployment-ready (dry-run only; nothing deployed).** 7/7 personas remain PASS; no open findings.
+
+---
+
+# Round 5 — Motion Upgrades + Pre-Deploy Final Gate
+
+Run 2026-11-28 10:05–10:08 against freshly exported `frontend/out` (zero new dependencies in `frontend/package.json` — verified no `three`, `gsap`, or `lenis`) served via `npm.cmd run dev` (`wrangler dev --port 8787 --local-protocol https`). Screenshots: `...\brain\8bf2bc9c-...\r5\` (10 captures across `1440×900` desktop and `390×844` mobile). Script: `scratch\shoot_r5.mjs`.
+
+## Round 5 Gates & Motion Checks
+
+| Gate / Feature | Result | Evidence |
+|---|---|---|
+| `pytest -v backend/tests` | **PASS** | 22 passed in 0.99s |
+| Worker `tsc --noEmit` / `node --test` | **PASS** | exit 0 / 12 of 12 passed |
+| `wrangler deploy --dry-run` | **PASS** | exit 0; 124 asset files from `frontend/out`; Total Upload **492.68 KiB / gzip 132.60 KiB** |
+| Zero new frontend deps | **PASS** | `frontend/package.json` unchanged (no `three`, `gsap`, `lenis`) |
+| Upgrade #1: Hero `DnaArchipelagoMorph` (`Heliks DNA` ↔ `Peta Nusantara`) | **PASS** | Both states verified on desktop (`1440×900`) and mobile (`390×844`). 3D emerald double helix renders with base-pair rungs and `HELIKS GANDA · ILUSTRASI` label; `Peta Nusantara` renders realm-colored point-cloud islands + Wallace/Weber/Lydekker lines + `SKEMATIS`. `0° KHATULISTIWA` sits cleanly below the equator line and `SUMATRA` sits cleanly above/right — **zero label overlap** |
+| Upgrade #3: `BarcodePhylogeny` cladogram | **PASS** | Mounted cleanly between `SequencePreview` and `SpeciesGrid`. All 17 verified Nusantara taxa (including `Nepenthes bicalcarata`, `Dendrolagus mbaiso`, `Panthera tigris sumatrae`) render in Swiss-grid Emerald BOARD layout. Clicking `Wallacea` filter (`5 / 17 takson tampil`) + `Varanus komodoensis` highlights ancestor lineage back to `Eukaryota` and updates left DNA base matrix (`COI`, `GC 50%`) and active taxon card (`Lihat di Peta H3 →`). Honest schematic note (`Topologi taksonomi skematis`) present. `sw=390/iw=390` on mobile — zero page-level overflow |
+| Upgrade #4: Explorer Dark-Spot Critical Pulse | **PASS** | Live CARTO Positron basemap + H3 R4 hexagons + Wallace/Weber/Lydekker lines + expanding crimson/amber radar pulse rings on `Critical` cells visibly rendered on desktop (`1440×900`) and mobile (`390×844`), with full Sumatra-to-Papua mobile framing preserved |
+| CSP, Console, Fonts & Overflow | **PASS** | **0 CSP violations**, **0 console errors**, **0 failed network requests** across all 10 captures; self-hosted Plus Jakarta Sans (`400/500/600/700`) + JetBrains Mono (`300/400/500`) loaded cleanly; `scrollWidth <= innerWidth` on all 10 captures |
+| Cleanup | **DONE** | `wrangler dev` (`workerd`) and headless Edge terminated cleanly; ports `8787`, `9334`, `8000`, `3000` verified free |
+
+## Final Verdict (Round 5 — Pre-Deploy Gate)
+
+**PASS — 7/7 personas, zero open findings, ready for Cloudflare deployment (dry-run only; nothing deployed).**
