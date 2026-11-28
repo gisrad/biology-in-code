@@ -31,7 +31,22 @@ if (!existsSync(resolve(built, "index.html"))) {
 }
 cpSync(built, resolve(root, "out"), { recursive: true });
 
-const required = ["index.html", "explorer/index.html", "metodologi/index.html", "icon.svg", "robots.txt", "data/indonesia-basemap-fallback.geojson"];
+const required = [
+  "index.html",
+  "spesies/index.html",
+  "peta/index.html",
+  "identifikasi/index.html",
+  "edna/index.html",
+  "filogeni/index.html",
+  "data-ri/index.html",
+  "layanan-genom/index.html",
+  "sumber-data/index.html",
+  "metodologi/index.html",
+  "icon.svg",
+  "robots.txt",
+  "data/indonesia-basemap-fallback.geojson",
+  "images/labs/brin-cibinong-elsa.webp",
+];
 const missing = required.filter((f) => !existsSync(resolve(root, "out", f)));
 if (missing.length) {
   console.error("Static export is missing:", missing.join(", "));

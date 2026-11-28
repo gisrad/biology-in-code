@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import data from "@/lib/archipelago.json";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Heliks DNA ↔ Peta Nusantara — pemetaan titik 2D (canvas), tanpa dependensi.
@@ -463,6 +464,7 @@ interface RunState {
 }
 
 export default function DnaArchipelagoMorph() {
+  const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [mode, setModeState] = useState<Mode>("dna");
@@ -605,13 +607,13 @@ export default function DnaArchipelagoMorph() {
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"
-          aria-label="Tampilan visual hero"
+          aria-label={t("Tampilan visual hero", "Hero visual view")}
           className="inline-flex rounded-[5px] border border-white/[0.14] p-0.5"
         >
           {(
             [
-              ["dna", "Heliks DNA"],
-              ["map", "Peta Nusantara"],
+              ["dna", t("Heliks DNA", "DNA helix")],
+              ["map", t("Peta Nusantara", "Archipelago map")],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -631,11 +633,11 @@ export default function DnaArchipelagoMorph() {
         <span className="eyebrow !text-[10.5px] text-white/60">
           {mode === "map" ? (
             <>
-              94°BT – 142°BT · 7°LU – 11°LS · <span className="text-jade">Skematis</span>
+              94°BT – 142°BT · 7°LU – 11°LS · <span className="text-jade">{t("Skematis", "Schematic")}</span>
             </>
           ) : (
             <>
-              Heliks ganda · <span className="text-jade">Ilustrasi</span>
+              {t("Heliks ganda", "Double helix")} · <span className="text-jade">{t("Ilustrasi", "Illustration")}</span>
             </>
           )}
         </span>
@@ -647,8 +649,11 @@ export default function DnaArchipelagoMorph() {
           role="img"
           aria-label={
             mode === "map"
-              ? "Peta skematis kepulauan Indonesia dari titik-titik berwarna menurut zona, dengan garis Wallace, Weber, dan Lydekker"
-              : "Ilustrasi heliks ganda DNA berputar dari titik-titik berwarna"
+              ? t(
+                  "Peta skematis kepulauan Indonesia dari titik-titik berwarna menurut bioregion, dengan garis Wallace, Weber, dan Lydekker",
+                  "Schematic map of the Indonesian archipelago made of dots coloured by bioregion, with the Wallace, Weber, and Lydekker lines",
+                )
+              : t("Ilustrasi heliks ganda DNA berputar dari titik-titik berwarna", "Illustration of a rotating DNA double helix made of coloured dots")
           }
         />
       </div>

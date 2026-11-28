@@ -1,26 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
+import { BIO_MODULES } from "@/lib/modules";
+import { useI18n } from "@/lib/i18n";
 
-const LINKS = [
-  { href: "/", label: "Beranda", mode: null },
-  { href: "/explorer", label: "Explorer", mode: "explorer" },
-  { href: "/explorer?mode=darkspot", label: "Dark-Spot", mode: "darkspot" },
-  { href: "/explorer?mode=edna", label: "eDNA", mode: "edna" },
-  { href: "/metodologi", label: "Metodologi", mode: null },
-] as const;
+const NAV = BIO_MODULES.filter((m) => m.nav);
 
 export function BrandMark({ light = false }: { light?: boolean }) {
   return (
     <span className="flex items-baseline gap-2.5 leading-none">
-      <span
-        className={`text-[22px] font-bold tracking-[-0.04em] ${light ? "text-white" : "text-forest"}`}
-      >
-        BIO
-      </span>
+      <span className={`text-[22px] font-bold tracking-[-0.04em] ${light ? "text-white" : "text-forest"}`}>BIO</span>
       <span
         className={`eyebrow !text-[10.5px] !tracking-[0.06em] normal-case ${light ? "text-white/60" : "text-forest/60"}`}
       >
@@ -30,110 +22,82 @@ export function BrandMark({ light = false }: { light?: boolean }) {
   );
 }
 
-/** Reads ?mode= — must sit inside <Suspense>. */
-function useActive(): (l: (typeof LINKS)[number]) => boolean {
-  const pathname = usePathname();
-  const sp = useSearchParams();
-  const mode = sp?.get("mode") ?? null;
-  return (l) => {
-    if (l.mode === "darkspot" || l.mode === "edna") return pathname.startsWith("/explorer") && mode === l.mode;
-    if (l.mode === "explorer") return pathname.startsWith("/explorer") && mode !== "darkspot" && mode !== "edna";
-    return l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
-  };
-}
-
-function NavLinks({ onNavigate, mobile = false }: { onNavigate?: () => void; mobile?: boolean }) {
-  const isActive = useActive();
+export function LangToggle({ light = false }: { light?: boolean }) {
+  const { lang, setLang } = useI18n();
   return (
-    <>
-      {LINKS.map((l) => {
-        const active = isActive(l);
-        return (
-          <li key={l.label} className={mobile ? "border-b border-forest/[0.08] last:border-0" : undefined}>
-            <Link
-              href={l.href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={
-                mobile
-                  ? `block py-3 text-[15px] font-semibold ${active ? "text-brand" : "text-forest"}`
-                  : `rounded-[5px] px-3.5 py-2 text-sm font-semibold transition-colors hover:bg-canvas hover:text-brand ${
-                      active ? "text-brand" : "text-forest/75"
-                    }`
-              }
-            >
-              {l.label}
-            </Link>
-          </li>
-        );
-      })}
-    </>
-  );
-}
-
-function StaticLinks({ mobile = false }: { mobile?: boolean }) {
-  return (
-    <>
-      {LINKS.map((l) => (
-        <li key={l.label}>
-          <Link
-            href={l.href}
-            className={mobile ? "block py-3 text-[15px] font-semibold text-forest" : "rounded-[5px] px-3.5 py-2 text-sm font-semibold text-forest/75"}
-          >
-            {l.label}
-          </Link>
-        </li>
+    <div
+      role="group"
+      aria-label="Bahasa / Language"
+      className={`inline-flex rounded-[5px] border p-0.5 ${light ? "border-white/[0.14]" : "border-forest/[0.14]"}`}
+    >
+      {(["id", "en"] as const).map((l) => (
+        <button
+          key={l}
+          type="button"
+          aria-pressed={lang === l}
+          onClick={() => setLang(l)}
+          className={`num-mono rounded-[3px] px-2 py-1 text-[11px] font-medium uppercase transition-colors ${
+            lang === l
+              ? "bg-brand text-white"
+              : light
+                ? "text-white/65 hover:text-white"
+                : "text-forest/60 hover:text-forest"
+          }`}
+        >
+          {l}
+        </button>
       ))}
-    </>
-  );
-}
-
-function Cta() {
-  const pathname = usePathname();
-  if (pathname.startsWith("/explorer")) {
-    return (
-      <Link href="/explorer?mode=coupling" className="btn-outline hidden sm:inline-flex">
-        Coupling API
-      </Link>
-    );
-  }
-  return (
-    <Link href="/explorer" className="btn-emerald-sm hidden sm:inline-flex">
-      Buka Explorer
-      <span className="btn-emerald-badge !h-5 !w-5">
-        <ArrowUpRight size={13} strokeWidth={2.6} />
-      </span>
-    </Link>
+    </div>
   );
 }
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
-  const pathname = usePathname();
-  const inExplorer = pathname.startsWith("/explorer");
+  const pathname = usePathname() ?? "/";
+  const { lang, t } = useI18n();
+  const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const onSpecies = active("/spesies");
 
   return (
     <header className="sticky top-0 z-50 border-b border-forest/[0.14] bg-white">
       <nav
-        aria-label="Navigasi utama"
-        className="mx-auto flex h-16 max-w-[1320px] items-center justify-between px-5 sm:px-8"
+        aria-label={t("Navigasi utama", "Main navigation")}
+        className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-4 px-5 sm:px-8"
       >
-        <Link href="/" aria-label="BIO transbulent.id — Beranda" className="shrink-0">
+        <Link href="/" aria-label={t("BIO transbulent.id — Beranda", "BIO transbulent.id — Home")} className="shrink-0">
           <BrandMark />
         </Link>
 
-        <ul className="hidden items-center gap-1 lg:flex">
-          <Suspense fallback={<StaticLinks />}>
-            <NavLinks />
-          </Suspense>
+        <ul className="hidden items-center gap-0.5 xl:flex">
+          {NAV.map((m) => (
+            <li key={m.id}>
+              <Link
+                href={m.href}
+                aria-current={active(m.href) ? "page" : undefined}
+                className={`rounded-[5px] px-3 py-2 text-[13.5px] font-semibold transition-colors hover:bg-canvas hover:text-brand ${
+                  active(m.href) ? "text-brand" : "text-forest/75"
+                }`}
+              >
+                {lang === "en" ? m.labelEn : m.labelId}
+              </Link>
+            </li>
+          ))}
         </ul>
 
         <div className="flex items-center gap-2">
-          <Cta />
+          <LangToggle />
+          {!onSpecies && (
+            <Link href="/spesies" className="btn-emerald-sm hidden sm:inline-flex">
+              {t("Cari spesies", "Find species")}
+              <span className="btn-emerald-badge !h-5 !w-5">
+                <ArrowUpRight size={13} strokeWidth={2.6} />
+              </span>
+            </Link>
+          )}
           <button
             type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-[5px] border border-forest/[0.14] text-forest lg:hidden"
-            aria-label={open ? "Tutup menu" : "Buka menu"}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-[5px] border border-forest/[0.14] text-forest xl:hidden"
+            aria-label={open ? t("Tutup menu", "Close menu") : t("Buka menu", "Open menu")}
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
           >
@@ -143,17 +107,21 @@ export default function Navbar() {
       </nav>
 
       {open && (
-        <div className="border-t border-forest/[0.14] bg-white px-5 pb-4 pt-2 lg:hidden">
-          <ul className="flex flex-col">
-            <Suspense fallback={<StaticLinks mobile />}>
-              <NavLinks mobile onNavigate={() => setOpen(false)} />
-            </Suspense>
+        <div className="border-t border-forest/[0.14] bg-white px-5 pb-4 pt-2 xl:hidden">
+          <ul className="grid sm:grid-cols-2 sm:gap-x-6">
+            {NAV.map((m) => (
+              <li key={m.id} className="border-b border-forest/[0.08]">
+                <Link
+                  href={m.href}
+                  onClick={() => setOpen(false)}
+                  aria-current={active(m.href) ? "page" : undefined}
+                  className={`block py-3 text-[15px] font-semibold ${active(m.href) ? "text-brand" : "text-forest"}`}
+                >
+                  {lang === "en" ? m.labelEn : m.labelId}
+                </Link>
+              </li>
+            ))}
           </ul>
-          {!inExplorer && (
-            <Link href="/explorer" className="btn-emerald mt-3 w-full justify-center" onClick={() => setOpen(false)}>
-              Buka Explorer
-            </Link>
-          )}
         </div>
       )}
     </header>

@@ -1,309 +1,109 @@
-# Canonical API & Data Contract — `bio.transbulent.id`
+# API Contract v2.0 — `bio.transbulent.id`
 
-This document is the single source of truth shared across `bio-data`, `backend-eng`, `ui-architect`, and `map-workbench`.
+Base URL (Edge Worker / FastAPI Parity): `/api/v1`  
+Primary Edge Storage: Cloudflare D1 (`bio-transbulent`, binding `DB`, APAC)  
+Local FastAPI Parity Storage: `backend/data/bio_v2.sqlite` (`sqlite3`)
 
-## 1. Environment & Proxy
-- Backend runs on `http://127.0.0.1:8000` (FastAPI).
-- Frontend runs on `http://127.0.0.1:3000` (Next.js 15 App Router).
-- Frontend `next.config.ts` rewrites `/api/v1/:path*` to `process.env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:8000/api/v1/:path*'`.
-- CORS on FastAPI allows `https://*.transbulent.id` (regex `^https://([a-z0-9-]+\.)?transbulent\.id$`), `http://localhost:3000`, `http://127.0.0.1:3000`.
-
-## 2. GeoParquet & Data Artifacts (`backend/data/`)
-
-### 2.1 `backend/data/indonesia_occurrences.parquet`
-Columns:
-- `occurrence_id` (`VARCHAR`)
-- `taxon_id` (`VARCHAR`, slug e.g. `shorea-leprosula`)
-- `scientific_name` (`VARCHAR`)
-- `vernacular_name` (`VARCHAR`)
-- `kingdom` (`VARCHAR`: `Plantae` | `Animalia` | `Fungi`)
-- `family` (`VARCHAR`)
-- `iucn_status` (`VARCHAR`: `CR` | `EN` | `VU` | `NT` | `LC`)
-- `endemic_id` (`BOOLEAN`)
-- `realm` (`VARCHAR`: `Sunda` | `Wallacea` | `Sahul`)
-- `province` (`VARCHAR`)
-- `island` (`VARCHAR`)
-- `lat` (`DOUBLE`)
-- `lon` (`DOUBLE`)
-- `elevation_m` (`INTEGER`)
-- `year` (`INTEGER`)
-- `basis_of_record` (`VARCHAR`)
-- `marker_gene` (`VARCHAR`: `rbcL` | `matK` | `COI` | `ITS` | `16S`)
-- `accession_id` (`VARCHAR`)
-- `bold_bin` (`VARCHAR`)
-- `h3_r4` (`VARCHAR`)
-- `h3_r5` (`VARCHAR`)
-- `h3_r6` (`VARCHAR`)
-- `env_heterogeneity` (`DOUBLE`, normalized 0.0–1.0)
-- `root_depth_cm` (`DOUBLE` nullable)
-- `wood_density_g_cm3` (`DOUBLE` nullable)
-- `sla_cm2_g` (`DOUBLE` nullable)
-- `is_curated_baseline` (`BOOLEAN`)
-
-### 2.2 `backend/data/indonesia_h3_darkspot.parquet`
-Columns:
-- `h3_index` (`VARCHAR`)
-- `resolution` (`INTEGER`: `4` | `5` | `6`)
-- `center_lat` (`DOUBLE`)
-- `center_lon` (`DOUBLE`)
-- `realm` (`VARCHAR`: `Sunda` | `Wallacea` | `Sahul`)
-- `region_label` (`VARCHAR`)
-- `observation_count` (`INTEGER`, $N_i$)
-- `species_richness` (`INTEGER`)
-- `mean_elevation_m` (`DOUBLE`)
-- `elev_std_m` (`DOUBLE`)
-- `env_heterogeneity` (`DOUBLE`, $H_{\text{env}, i} \in [0, 1]$)
-- `darkspot_score` (`DOUBLE`, $D_i = \left(1 - \frac{\ln(N_i + 1)}{\ln(N_{\max} + 1)}\right) \times H_{\text{env}, i}$)
-- `priority_tier` (`VARCHAR`: `Critical` | `High` | `Moderate` | `Surveyed`)
-- `is_synthetic` (`BOOLEAN`, `true` for 0-observation frontier calibration cells)
-
-### 2.3 `backend/data/indonesia_taxa.json`
-Array of taxon objects, each containing:
-`taxon_id`, `gbif_taxon_key`, `scientific_name`, `vernacular_name`, `kingdom`, `family`, `iucn_status`, `endemic_id`, `realms` (`string[]`), `elevation_min_m`, `elevation_max_m`, `marker_gene`, `accession_id`, `bold_bin`, `reference_sequence` (authentic ATCG DNA string >= 180 bp), `ecological_notes_id` (Indonesian concise summary), `traits` (`{ root_depth_cm, wood_density_g_cm3, sla_cm2_g } | null`).
-
-### 2.4 `backend/data/biogeography_lines.geojson`
-GeoJSON `FeatureCollection` with features having `properties.feature_type`:
-- `"line"` for `id`: `"wallace_line"`, `"weber_line"`, `"lydekker_line"` (`properties.name`, `properties.year`, `properties.description`)
-- `"realm"` for `id`: `"sunda_shelf"`, `"wallacea"`, `"sahul_shelf"` (`properties.name`, `properties.realm_key`)
-
-### 2.5 `backend/data/sample_edna_bompon_progo.csv`
-Columns: `station_id,station_name,lat,lon,habitat,taxon_name,reads` (8 stations across DAS Bompon & Sungai Progo).
+## Strict Data Invariants
+1. **100% Verifiable Real Data Only**:
+   - **Zero** `PLH-*` placeholder DNA accessions (`accession` is a real NCBI GenBank ID or `null`).
+   - **Zero** `is_synthetic` dark-spot rows.
+   - **Zero** `bompon` / `progo` datasets or references.
+   - **Zero** unbuilt subdomain `/api/v1/coupling/*` routes.
+2. **100% Real Photographs Required**:
+   - Every species in `species` has at least one HTTP 200 verified photograph (`primary_photo_url` + attribution + license).
+   - Every laboratory in `genomic_labs` has a verified real building/laboratory WebP photo under `/images/labs/<slug>.webp` + original `photo_source_url`.
 
 ---
 
-## 3. REST Endpoints (`/api/v1`)
+## Endpoints
 
 ### `GET /api/v1/health`
-Response:
+Returns D1/SQLite table counts, latest ingestion timestamp, and verified `data_sources[]` registry.
 ```json
 {
   "status": "ok",
-  "duckdb_ready": true,
-  "total_occurrences": 2400,
-  "total_taxa": 24,
-  "h3_cells_r5": 180,
-  "provenance": "curated_geoparquet",
-  "version": "1.0.0"
-}
-```
-
-### `GET /api/v1/taxon/search`
-Query params: `q?: string`, `realm?: string`, `iucn?: string`, `min_elev?: int`, `max_elev?: int`, `year_from?: int`, `year_to?: int`, `include_live_gbif?: bool = true`
-Response:
-```json
-{
-  "query": "Shorea",
-  "total_taxa": 1,
-  "total_occurrences": 120,
-  "provenance": "hybrid_live_curated",
-  "live_gbif_count": 482,
-  "items": [
+  "version": "2.0.0",
+  "database": "cloudflare-d1",
+  "updated_at": "2026-11-28T...",
+  "counts": {
+    "species": 110,
+    "species_with_barcode": 75,
+    "occurrences": 1800,
+    "h3_r4": 210,
+    "h3_r5": 420,
+    "genomic_labs": 16,
+    "brin_datasets": 80,
+    "id_publishers": 17
+  },
+  "data_sources": [
     {
-      "taxon_id": "shorea-leprosula",
-      "gbif_taxon_key": 2889045,
-      "scientific_name": "Shorea leprosula",
-      "vernacular_name": "Meranti Tembaga",
-      "kingdom": "Plantae",
-      "family": "Dipterocarpaceae",
-      "iucn_status": "NT",
-      "endemic_id": false,
-      "realms": ["Sunda"],
-      "marker_gene": "rbcL",
-      "accession_id": "PLH-OQ718204",
-      "bold_bin": "PLH-BOLD:AAC4412",
-      "occurrence_count": 120,
-      "elevation_min_m": 20,
-      "elevation_max_m": 700
+      "id": "brin-rin",
+      "name": "BRIN Repositori Ilmiah Nasional (RIN)",
+      "api_type": "OPEN_JSON_API",
+      "url": "https://data.brin.go.id/api/search",
+      "portal_url": "https://data.brin.go.id",
+      "status": 200
     }
   ]
 }
 ```
 
-### `GET /api/v1/taxon/{taxon_id}`
-Response:
-```json
-{
-  "taxon": {
-    "taxon_id": "shorea-leprosula",
-    "gbif_taxon_key": 2889045,
-    "scientific_name": "Shorea leprosula",
-    "vernacular_name": "Meranti Tembaga",
-    "kingdom": "Plantae",
-    "family": "Dipterocarpaceae",
-    "iucn_status": "NT",
-    "endemic_id": false,
-    "realms": ["Sunda"],
-    "marker_gene": "rbcL",
-    "accession_id": "PLH-OQ718204",
-    "bold_bin": "PLH-BOLD:AAC4412",
-    "reference_sequence": "ATGTCACCACAA...",
-    "ecological_notes_id": "...",
-    "elevation_min_m": 20,
-    "elevation_max_m": 700
-  },
-  "occurrence_count": 120,
-  "realms_present": ["Sunda"],
-  "elevation_histogram": [
-    { "bin_label": "0–250 m", "min_m": 0, "max_m": 250, "count": 45 }
-  ],
-  "traits": {
-    "root_depth_cm": 320.0,
-    "wood_density_g_cm3": 0.54,
-    "sla_cm2_g": 112.4
-  },
-  "citations": {
-    "apa7": "...",
-    "bibtex": "..."
-  },
-  "geojson": { "type": "FeatureCollection", "features": [] },
-  "provenance": "curated_geoparquet"
-}
-```
+### `GET /api/v1/species`
+Query params: `q`, `kingdom` (`Plantae`|`Animalia`), `bioregion` (`Sundaland`|`Wallacea`|`Sahul`), `iucn`, `endemic` (`0`|`1`), `has_barcode` (`0`|`1`), `organ` (`daun`|`bunga`|`buah`|`kulit_batang`|`habitus`|`morfologi`|`habitat`), `habit`, `sort` (`occurrences`|`name`|`endemic`), `limit` (default 24, max 120), `offset`.
 
-### `POST /api/v1/sequence/match`
-Request JSON: `{ "fasta": string, "include_live_lookup"?: boolean }`
-Response:
-```json
-{
-  "valid": true,
-  "sequence_id": "sample_01",
-  "sequence_length": 240,
-  "gc_content_pct": 44.58,
-  "detected_marker": "rbcL",
-  "provenance": "curated_barcode_library",
-  "matches": [
-    {
-      "taxon_id": "shorea-leprosula",
-      "scientific_name": "Shorea leprosula",
-      "vernacular_name": "Meranti Tembaga",
-      "identity_pct": 99.17,
-      "e_value": 1.2e-94,
-      "bit_score": 412.5,
-      "marker_gene": "rbcL",
-      "accession_id": "PLH-OQ718204",
-      "bold_bin": "PLH-BOLD:AAC4412",
-      "iucn_status": "NT",
-      "realm": "Sunda",
-      "occurrence_count": 120
-    }
-  ],
-  "top_taxon_geojson": { "type": "FeatureCollection", "features": [] }
-}
-```
+Returns paginated species cards with real photos, Indonesian vernacular names, GBIF Indonesia count, and real GenBank metadata (`accession`, `accession_url`, `gene`, `bp_length`, `gc_percent` — or `null`).
 
-### `GET /api/v1/spatial/h3-grid`
-Query params: `taxon_id?: string`, `res?: int = 5` (4|5|6), `realm?: string`, `iucn?: string`, `min_elev?: int`, `max_elev?: int`, `year_from?: int`, `year_to?: int`
-Response:
-```json
-{
-  "resolution": 5,
-  "total_cells": 180,
-  "total_observations": 2400,
-  "max_observations": 86,
-  "provenance": "curated_geoparquet",
-  "cells": [
-    {
-      "h3_index": "858c1003fffffff",
-      "center_lat": -0.78,
-      "center_lon": 113.92,
-      "realm": "Sunda",
-      "region_label": "Kalimantan Tengah",
-      "observation_count": 32,
-      "species_richness": 6,
-      "mean_elevation_m": 184.5,
-      "env_heterogeneity": 0.68,
-      "darkspot_score": 0.421,
-      "priority_tier": "Moderate",
-      "is_synthetic": false,
-      "top_species": "Shorea leprosula"
-    }
-  ]
-}
-```
+### `GET /api/v1/species/:slug`
+Full species dossier:
+- Multi-photo gallery (`photos[]` with `url`, `thumb_url`, `attribution`, `license`, `source`)
+- Taxonomy, Indonesian vernacular name, bioregion, IUCN, `organ_tags[]`, `habit`, `plantnet_url`, `gbif_species_url`
+- Real NCBI GenBank FASTA (`accession`, `accession_url`, `gene`, `bp_length`, `gc_percent`, `definition`, `sequence` — or `null` if unavailable)
+- Up to 25 real georeferenced GBIF Indonesia `occurrences[]` (`gbif_id`, `lat`, `lon`, `event_date`, `state_province`, `institution_code`, `basis_of_record`, `recorded_by`, `occurrence_url`)
+- Nearby real H3 cells (`h3_r5[]`)
 
-### `GET /api/v1/spatial/biogeography`
-Response:
-```json
-{
-  "geojson": { "type": "FeatureCollection", "features": [] },
-  "realms": [
-    {
-      "name": "Sunda",
-      "area_label": "Paparan Sunda (Sumatra, Jawa, Kalimantan, Bali)",
-      "taxon_count": 10,
-      "endemic_count": 5,
-      "occurrence_count": 1050,
-      "mean_darkspot": 0.412
-    }
-  ],
-  "beta_diversity": {
-    "formula_note": "Whittaker β_W = (γ / ᾱ) - 1 = 1 - 2a / (S1 + S2); Jaccard J = a / (S1 + S2 - a)",
-    "matrix": [
-      {
-        "pair": "Sunda ↔ Wallacea",
-        "whittaker_beta": 0.818,
-        "jaccard_similarity": 0.100,
-        "shared_taxa": 2
-      }
-    ]
-  }
-}
-```
+### `GET /api/v1/occurrences`
+Query params: `species` (slug), `kingdom`, `bioregion`, `bbox` (`minLon,minLat,maxLon,maxLat`), `limit` (max 1000).  
+Returns real GBIF Indonesia occurrence points enriched with `scientific_name`, `common_name_id`, `slug`, `primary_photo_url`, `occurrence_url`.
 
-### `GET /api/v1/darkspot/score`
-Query params: `res?: int = 5`, `realm?: string`, `limit?: int = 20`
-Response:
-```json
-{
-  "resolution": 5,
-  "formula": "D_i = (1 - ln(N_i + 1) / ln(N_max + 1)) * H_env_i",
-  "n_max": 86,
-  "total_cells": 180,
-  "critical_count": 28,
-  "high_count": 46,
-  "cells": [],
-  "top_priorities": []
-}
-```
+### `GET /api/v1/h3/summary`
+Query params: `resolution` (`4`|`5`, default `5`), `bioregion`, `limit`.  
+Returns real H3 hexagons computed strictly from GBIF Indonesia occurrences: `h3_index`, `center_lat`, `center_lon`, `occurrence_count`, `species_count`, `barcode_species_count`, `endemic_count`, `bioregion`, `gap_score` (`0..1`), `gap_tier` (`Low`|`Moderate`|`High`|`Critical`).
 
-### `GET /api/v1/edna/sample`
-Response: `{ "filename": "sample_edna_bompon_progo.csv", "csv_text": "...", "description": "..." }`
+### `GET /api/v1/biogeography/turnover`
+Returns real Whittaker beta-turnover ($\beta_W$) across `Sundaland`, `Wallacea`, and `Sahul` computed from catalog species distributions, plus Wallace, Weber, and Lydekker biogeographic line GeoJSON geometries.
 
-### `POST /api/v1/edna/profile`
-Accepts multipart file upload (`file`) OR JSON `{ "csv_text": string }`.
-Response:
-```json
-{
-  "station_count": 8,
-  "total_reads": 48200,
-  "unique_taxa": 14,
-  "stations": [
-    {
-      "station_id": "ST-01",
-      "station_name": "Hulu Bompon Tengah",
-      "lat": -7.532,
-      "lon": 110.072,
-      "habitat": "Hutan Pegunungan",
-      "total_reads": 6400,
-      "richness": 9,
-      "shannon_h": 1.842,
-      "simpson_1_d": 0.812,
-      "pielou_j": 0.838,
-      "dominant_taxon": "Shorea leprosula",
-      "composition": [
-        { "taxon": "Shorea leprosula", "reads": 1920, "rel_abundance": 0.30 }
-      ]
-    }
-  ],
-  "bray_curtis": {
-    "station_ids": ["ST-01", "ST-02"],
-    "matrix": [[0.0, 0.342], [0.342, 0.0]]
-  },
-  "top_taxa_overall": [{ "taxon": "Shorea leprosula", "total_reads": 9200 }]
-}
-```
+### `POST /api/v1/dna/match`
+Body: `{ "sequence": ">query\nATGGCT..." }` (FASTA or raw DNA sequence, >= 30 bp).  
+Aligns against real NCBI GenBank barcodes in D1/SQLite (k-mer prefilter + local Smith-Waterman/needle identity), returning top matches with `slug`, `scientific_name`, `common_name_id`, `primary_photo_url`, `accession`, `accession_url`, `gene`, `identity_pct`, `overlap_bp`, `alignment` (`query_aligned`, `match_line`, `ref_aligned`), plus `gc_window[]` and an honest **ELSA BRIN / Lab Sekuensing Genom BRIN** referral object for physical sample sequencing.
 
-### Cross-Subdomain Coupling Endpoints
-- `GET /api/v1/coupling/morpho?realm=` → root-cohesion & vegetation density by H3/Sub-DAS for `morpho.transbulent.id`
-- `GET /api/v1/coupling/drought?realm=` → Habitat Vulnerability Index coupling for `drought.transbulent.id`
-- `GET /api/v1/coupling/wind?realm=` → pollen/spore bioaerosol source nodes for `wind.transbulent.id`
+### `POST /api/v1/edna/analyze`
+Body: `{ "csv": "species,reads\n..." }` or multipart file (`csv`/`tsv`).  
+Computes real community alpha diversity indices ($H'$ Shannon, $1-D$ Simpson, Chao1 estimator), taxonomic breakdown, and species matches against the real D1 catalog with real photos.
+
+### `GET /api/v1/phylogeny/tree`
+Query params: `kingdom`, `bioregion`, `has_barcode`.  
+Returns hierarchical taxonomy tree (`Kingdom -> Phylum -> Class -> Order -> Family -> Species`) across all real catalog taxa with leaf photo/IUCN/GenBank badges.
+
+### `GET /api/v1/labs`
+Query params: `region` (`ID`|`ASEAN`|`GLOBAL`), `q`, `platform`, `org_type`.  
+Returns verified real genomic sequencing & DNA barcoding facilities led by **Lab Sekuensing Genom BRIN — KST Soekarno Cibinong (ELSA BRIN)**, plus Indonesian, ASEAN, and International laboratories with full street `address`, `city`, `country`, `lat`, `lon`, `maps_url`, `website_url`, `service_portal_url`, `news_reference_url`, `platforms[]`, `services_id`, `services_en`, `photo_url` (`/images/labs/<slug>.webp`), `photo_source_url`, `photo_attribution`, `photo_license`.
+
+### `GET /api/v1/labs/:slug`
+Returns single genomic laboratory dossier.
+
+### `GET /api/v1/brin/datasets`
+Query params: `q`, `category` (`genomik`|`biodiversitas`), `live` (`0`|`1`, default `0`), `limit` (default 24).  
+- `live=0`: queries curated real BRIN RIN datasets stored in D1 (`brin_datasets`).
+- `live=1` & `q`: proxies real-time search to `https://data.brin.go.id/api/search?q=<q>&type=dataset` (with 5-minute edge Cache API caching) and normalizes results cleanly.
+
+### `GET /api/v1/indonesia/publishers`
+Returns the 17 official Indonesian GBIF institutional publishers (`id_publishers`) AND the verified `data_sources[]` registry of Indonesian ministries/agencies (`BRIN RIN`, `ELSA BRIN`, `GBIF Indonesia`, `BGSi Kemenkes`, `Satu Data KemenLH`, `Portal Data KKP`).
+
+### `GET /api/v1/gbif/live`
+Query params: `q` (required, taxon name), `limit` (default 15, max 30).  
+Edge-cached (5 min) live proxy to `https://api.gbif.org/v1/occurrence/search?country=ID&q=<q>` returning real live occurrences and thumbnails if present.
+
+### `GET /api/v1/export/species.geojson`
+Query params: `kingdom`, `bioregion`, `species`.  
+Returns RFC 7946 `FeatureCollection` of real GBIF Indonesia occurrence points.

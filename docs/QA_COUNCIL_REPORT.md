@@ -198,3 +198,28 @@ Run 2026-11-28 10:05–10:08 against freshly exported `frontend/out` (zero new d
 ## Final Verdict (Round 5 — Pre-Deploy Gate)
 
 **PASS — 7/7 personas, zero open findings, ready for Cloudflare deployment (dry-run only; nothing deployed).**
+
+---
+
+# Round 6 — v2.0 Full Overhaul Independent QA Audit (Real Data, Real Photos, D1 & RI Portals)
+
+Run 2026-11-28 11:45–11:54 against local Cloudflare D1 (`bio-transbulent`) + static `frontend/out` via `worker` `npm.cmd run dev` (`wrangler dev --port 8787 --local-protocol https`; note plain HTTP `--local` hits production-hostname 308 redirect per R4-3, while `--local-protocol https` serves cleanly at `https://127.0.0.1:8787`). Screenshots saved to `C:\Users\anggi\.gemini\antigravity\brain\a2118ad4-c0c9-4880-b16a-95ccefce7a63\scratch\qa_v2\` (13 desktop `1440×900` + mobile `390×844` PNGs, all visually inspected).
+
+## Hard Programmatic Assertions
+
+| Assertion | Result | Evidence |
+|---|---|---|
+| Console errors / uncaught page errors | **PASS (0 / 0)** | 0 console errors, 0 uncaught exceptions across all 15 desktop + mobile page runs |
+| CSP violations / HTTP ≥400 responses | **PASS (0 / 0)** | 0 `securitypolicyviolation` events, 0 HTTP ≥400 API or static-asset responses, 0 network failures |
+| 100% Image Integrity (post-scroll lazy load) | **PASS (106 / 0 broken)** | `/`: 9/0, `/spesies`: 24/0, `/spesies?id=gekko-gecko`: 5/0, `/layanan-genom`: 18/0 (`.webp`), `/identifikasi` (Flora + DNA): 36/0 + 5/0, `/edna`: 8/0, `/filogeni`: 1/0 |
+| Forbidden strings (API + Rendered DOM) | **PASS (0 hits)** | Scanned 13 API endpoints + `document.body.innerText` across all 15 page visits for `PLH-`, `is_synthetic`, `bompon`, `progo`, `coupling/drought`, `coupling/morpho`, `coupling/wind` → **0 hits** |
+| Local D1 Live Data Counts (`/api/v1/health`) | **PASS** | `species=120`, `species_with_barcode=112`, `occurrences=2871`, `h3_r4=515`, `h3_r5=928`, `genomic_labs=17`, `brin_datasets=182`, `id_publishers=17`, `data_sources=9` |
+| BRIN / ELSA / Labs DOM Check (`/layanan-genom`) | **PASS** | Contains `https://brin.go.id/news/119138/lab-sekuensing-brin-dukung-riset-berbasis-data-genom` (`true`), `https://elsa.brin.go.id` (`true`), Featured ELSA BRIN Cibinong hero, all 17 labs (`Indonesia 5`, `ASEAN 5`, `Internasional 7`), 18/18 `.webp` loaded, 80 external links |
+| Route & Interactive Feature Checks | **PASS** | `/data-ri` (Tab 1 182 BRIN RIN datasets, Tab 2 17 GBIF ID publishers, Tab 3 9 Portal Resmi K/L RI); `/explorer` redirects cleanly to `/peta/`; `/peta` live CARTO + Deck.gl (`2.871 GBIF`, `515 sel`, `10 Lab` pins + Wallace/Weber/Lydekker); `/identifikasi` Flora organ filter (`Daun`) + DNA FASTA real NCBI `PX372528.1` (*Gekko gecko*, 657 bp, 100.00% overlap + alignment + ELSA BRIN referral); `/edna` 1-click 8 Indonesian taxa neutral CSV (Shannon `1.833`, Simpson `0.813`, Chao1 `8.0`, 8,350 reads, 8/8 real species photos); `/filogeni` 120/120 GBIF Backbone tree expanded + leaf click (*Danaus chrysippus* photo + `NCBI PV407010.1`); `/sumber-data` & `/metodologi` HTTP 200 with CSP |
+| i18n (`ID \| EN`) Toggle | **PASS** | Verified live headline switch `Dari sekuens DNA...` ↔ `From DNA sequence...` and clean restoration to `ID` |
+| Mobile Responsive (`390×844`) | **PASS (1 LOW advisory)** | `/spesies`, `/layanan-genom`, `/peta` exact `390/390`; `/` renders cleanly at `clientWidth=390` (`sw === iw === 701` due to CDP mobile layout-viewport expansion from wide landing child — advisory: add `overflow-x: clip` on `<main>` or landing container) |
+| Cleanup | **DONE** | `wrangler dev` and headless Edge terminated cleanly; ports `8787`, `9335`, `9336` verified free |
+
+## Final Verdict (Round 6 — v2.0 QA Council)
+
+**PASS — 7/7 personas, zero blockers, 106/106 real verified images loaded, 0 forbidden strings, 0 console/CSP/network errors. Approved for remote D1 seeding & live Cloudflare deployment.**

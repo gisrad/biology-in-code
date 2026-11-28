@@ -19,3 +19,6 @@ frontend/tsconfig.tsbuildinfo
 
 # Pipeline temp
 data-pipeline/output/*.tmp
+data-pipeline/.cache/
+backend/data/*.sqlite
+backend/data/*.db

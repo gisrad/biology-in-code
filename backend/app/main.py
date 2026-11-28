@@ -1,4 +1,4 @@
-"""FastAPI entrypoint for bio.transbulent.id."""
+"""FastAPI v2.0 entrypoint for bio.transbulent.id (SQLite parity with Cloudflare Worker D1)."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from app.config import (
     CORS_ALLOWED_ORIGINS,
     CORS_ORIGIN_REGEX,
 )
-from app.routers import coupling, darkspot, edna, search, spatial
-from app.services.duckdb_store import store
+from app.routers import v2
+from app.services.sqlite_store import store
 
 logger = logging.getLogger("bio_transbulent")
 
@@ -26,28 +26,26 @@ logger = logging.getLogger("bio_transbulent")
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     ready = store.initialize()
     if ready:
-        stats = store.get_health_stats()
+        health = store.get_health()
         logger.info(
-            "DuckDB store initialized: %d occurrences, %d taxa, %d H3 R5 cells",
-            stats["total_occurrences"],
-            stats["total_taxa"],
-            stats["h3_cells_r5"],
+            "SQLite v2 store initialized: %d species, %d barcoded, %d occurrences, %d labs, %d BRIN datasets",
+            health["counts"]["species"],
+            health["counts"]["species_with_barcode"],
+            health["counts"]["occurrences"],
+            health["counts"]["genomic_labs"],
+            health["counts"]["brin_datasets"],
         )
     else:
-        logger.warning(
-            "Biodiversity data artifacts not found at %s during startup; lazy init enabled.",
-            store.data_dir,
-        )
+        logger.warning("SQLite database not found at %s", store.db_path)
     yield
-    store.close()
 
 
 app = FastAPI(
     title=APP_TITLE,
     version=APP_VERSION,
     description=(
-        "Indonesian Biodiversity, Biogeography & Bioinformatics Research Platform API "
-        "powered by DuckDB, GeoParquet, H3, and Biopython."
+        "Indonesian Biodiversity, Biogeography & Genomics Research Platform API v2.0 "
+        "(100% real verifiable GBIF/NCBI/iNaturalist/BRIN data; parity with Cloudflare D1)."
     ),
     lifespan=lifespan,
 )
@@ -61,11 +59,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(search.router, prefix=API_PREFIX)
-app.include_router(spatial.router, prefix=API_PREFIX)
-app.include_router(darkspot.router, prefix=API_PREFIX)
-app.include_router(edna.router, prefix=API_PREFIX)
-app.include_router(coupling.router, prefix=API_PREFIX)
+app.include_router(v2.router, prefix=API_PREFIX)
 
 
 @app.get("/", tags=["Root"])

@@ -1,0 +1,429 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "sunda_shelf",
+      "properties": {
+        "feature_type": "realm",
+        "name": "Paparan Sunda",
+        "realm_key": "Sunda",
+        "description": "Paparan kontinental Eurasia (Sumatra, Kalimantan, Jawa, Bali) yang tersambung saat glasial Pleistosen."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              94.8,
+              6.2
+            ],
+            [
+              94.8,
+              -10.2
+            ],
+            [
+              115.65,
+              -9.85
+            ],
+            [
+              115.72,
+              -8.85
+            ],
+            [
+              115.8,
+              -8.25
+            ],
+            [
+              116.55,
+              -7.2
+            ],
+            [
+              117.35,
+              -5.6
+            ],
+            [
+              117.85,
+              -3.5
+            ],
+            [
+              118.25,
+              -1.25
+            ],
+            [
+              118.7,
+              0.75
+            ],
+            [
+              119.25,
+              2.5
+            ],
+            [
+              119.8,
+              4.45
+            ],
+            [
+              120.3,
+              6.2
+            ],
+            [
+              94.8,
+              6.2
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "wallacea",
+      "properties": {
+        "feature_type": "realm",
+        "name": "Wallacea",
+        "realm_key": "Wallacea",
+        "description": "Zona transisi kepulauan laut dalam (Sulawesi, Nusa Tenggara, Maluku) dengan endemisitas fauna sangat tinggi."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              120.3,
+              6.2
+            ],
+            [
+              119.8,
+              4.45
+            ],
+            [
+              119.25,
+              2.5
+            ],
+            [
+              118.7,
+              0.75
+            ],
+            [
+              118.25,
+              -1.25
+            ],
+            [
+              117.85,
+              -3.5
+            ],
+            [
+              117.35,
+              -5.6
+            ],
+            [
+              116.55,
+              -7.2
+            ],
+            [
+              115.8,
+              -8.25
+            ],
+            [
+              115.72,
+              -8.85
+            ],
+            [
+              115.65,
+              -9.85
+            ],
+            [
+              124.2,
+              -11.2
+            ],
+            [
+              133.4,
+              -10.5
+            ],
+            [
+              132.85,
+              -8.5
+            ],
+            [
+              132.45,
+              -6.5
+            ],
+            [
+              132.1,
+              -4.6
+            ],
+            [
+              130.95,
+              -2.95
+            ],
+            [
+              129.65,
+              -1.65
+            ],
+            [
+              129.25,
+              -0.35
+            ],
+            [
+              129.55,
+              1.35
+            ],
+            [
+              130.15,
+              3.25
+            ],
+            [
+              130.7,
+              5.1
+            ],
+            [
+              120.3,
+              6.2
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "sahul_shelf",
+      "properties": {
+        "feature_type": "realm",
+        "name": "Paparan Sahul",
+        "realm_key": "Sahul",
+        "description": "Paparan kontinental Australasia (Papua, Raja Ampat, Kepulauan Aru) berkarakter marsupial dan cenderawasih."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              130.7,
+              5.1
+            ],
+            [
+              130.15,
+              3.25
+            ],
+            [
+              129.55,
+              1.35
+            ],
+            [
+              129.25,
+              -0.35
+            ],
+            [
+              129.65,
+              -1.65
+            ],
+            [
+              130.95,
+              -2.95
+            ],
+            [
+              132.1,
+              -4.6
+            ],
+            [
+              132.45,
+              -6.5
+            ],
+            [
+              132.85,
+              -8.5
+            ],
+            [
+              133.4,
+              -10.5
+            ],
+            [
+              141.2,
+              -10.5
+            ],
+            [
+              141.2,
+              1.5
+            ],
+            [
+              136.5,
+              4.2
+            ],
+            [
+              130.7,
+              5.1
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "wallace_line",
+      "properties": {
+        "feature_type": "line",
+        "name": "Garis Wallace",
+        "year": 1859,
+        "description": "Batas biogeografi klasik Alfred Russel Wallace di Selat Lombok dan Selat Makassar yang memisahkan Paparan Sunda dari Wallacea."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            115.65,
+            -9.85
+          ],
+          [
+            115.72,
+            -8.85
+          ],
+          [
+            115.8,
+            -8.25
+          ],
+          [
+            116.55,
+            -7.2
+          ],
+          [
+            117.35,
+            -5.6
+          ],
+          [
+            117.85,
+            -3.5
+          ],
+          [
+            118.25,
+            -1.25
+          ],
+          [
+            118.7,
+            0.75
+          ],
+          [
+            119.25,
+            2.5
+          ],
+          [
+            119.8,
+            4.45
+          ],
+          [
+            120.3,
+            6.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "weber_line",
+      "properties": {
+        "feature_type": "line",
+        "name": "Garis Weber",
+        "year": 1902,
+        "description": "Garis keseimbangan faunal Max Weber dengan rasio 50:50 unsur Oriental dan Australasia di perairan Maluku–Laut Banda."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            127.6,
+            -10.4
+          ],
+          [
+            127.35,
+            -8.75
+          ],
+          [
+            126.95,
+            -7.1
+          ],
+          [
+            126.25,
+            -5.45
+          ],
+          [
+            125.65,
+            -3.85
+          ],
+          [
+            125.45,
+            -2.1
+          ],
+          [
+            126.05,
+            -0.45
+          ],
+          [
+            126.85,
+            1.35
+          ],
+          [
+            127.45,
+            3.3
+          ],
+          [
+            128.0,
+            5.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lydekker_line",
+      "properties": {
+        "feature_type": "line",
+        "name": "Garis Lydekker",
+        "year": 1896,
+        "description": "Batas tepi barat Paparan Sahul yang memisahkan kepulauan Wallacea dari fauna Australasia di Papua dan Kepulauan Aru."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            133.4,
+            -10.5
+          ],
+          [
+            132.85,
+            -8.5
+          ],
+          [
+            132.45,
+            -6.5
+          ],
+          [
+            132.1,
+            -4.6
+          ],
+          [
+            130.95,
+            -2.95
+          ],
+          [
+            129.65,
+            -1.65
+          ],
+          [
+            129.25,
+            -0.35
+          ],
+          [
+            129.55,
+            1.35
+          ],
+          [
+            130.15,
+            3.25
+          ],
+          [
+            130.7,
+            5.1
+          ]
+        ]
+      }
+    }
+  ]
+}

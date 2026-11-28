@@ -1,19 +1,24 @@
 import type {
-  BiogeographyResponse,
-  CouplingTarget,
-  DarkspotResponse,
-  EdnaProfileResponse,
-  EdnaSampleResponse,
-  H3GridResponse,
+  BrinDatasetsResponse,
+  DnaMatchResponse,
+  EdnaAnalyzeResponse,
+  GbifLiveResponse,
+  GenomicLab,
   H3Resolution,
+  H3SummaryResponse,
   HealthResponse,
-  SequenceMatchResponse,
-  TaxonDetailResponse,
-  TaxonFilters,
-  TaxonSearchResponse,
+  LabRegion,
+  LabsResponse,
+  OccurrencesResponse,
+  PhylogenyResponse,
+  PublishersResponse,
+  SpeciesDetailResponse,
+  SpeciesFilters,
+  SpeciesListResponse,
+  TurnoverResponse,
 } from "./types";
 
-/** Same-origin by default (Next rewrites /api/v1 -> FastAPI). */
+/** Same-origin by default (Worker / Next rewrite → /api/v1). */
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api/v1";
 
 export class ApiError extends Error {
@@ -32,24 +37,19 @@ function qs(params?: Params): string {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v === null || v === undefined || v === "") continue;
-    sp.set(k, String(v));
+    sp.set(k, typeof v === "boolean" ? (v ? "1" : "0") : String(v));
   }
   const s = sp.toString();
   return s ? `?${s}` : "";
 }
 
-async function request<T>(
-  path: string,
-  init?: RequestInit & { params?: Params },
-): Promise<T> {
+async function request<T>(path: string, init?: RequestInit & { params?: Params }): Promise<T> {
   const { params, ...rest } = init ?? {};
   const res = await fetch(`${API_BASE}${path}${qs(params)}`, {
     ...rest,
     headers: {
       Accept: "application/json",
-      ...(rest.body && !(rest.body instanceof FormData)
-        ? { "Content-Type": "application/json" }
-        : {}),
+      ...(rest.body && !(rest.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
       ...rest.headers,
     },
   });
@@ -57,7 +57,7 @@ async function request<T>(
     let detail = res.statusText;
     try {
       const j = await res.json();
-      detail = typeof j?.detail === "string" ? j.detail : JSON.stringify(j);
+      detail = typeof j?.detail === "string" ? j.detail : typeof j?.error === "string" ? j.error : JSON.stringify(j);
     } catch {
       /* ignore */
     }
@@ -69,75 +69,65 @@ async function request<T>(
 export const api = {
   health: (signal?: AbortSignal) => request<HealthResponse>("/health", { signal }),
 
-  searchTaxa: (f: Partial<TaxonFilters> & { includeLiveGbif?: boolean }, signal?: AbortSignal) =>
-    request<TaxonSearchResponse>("/taxon/search", {
+  species: (p: SpeciesFilters = {}, signal?: AbortSignal) =>
+    request<SpeciesListResponse>("/species", {
       signal,
       params: {
-        q: f.q,
-        realm: f.realm,
-        iucn: f.iucn,
-        min_elev: f.minElev,
-        max_elev: f.maxElev,
-        year_from: f.yearFrom,
-        year_to: f.yearTo,
-        include_live_gbif: f.includeLiveGbif ?? true,
-      },
-    }),
-
-  taxon: (taxonId: string, signal?: AbortSignal) =>
-    request<TaxonDetailResponse>(`/taxon/${encodeURIComponent(taxonId)}`, { signal }),
-
-  matchSequence: (fasta: string, includeLiveLookup = false, signal?: AbortSignal) =>
-    request<SequenceMatchResponse>("/sequence/match", {
-      method: "POST",
-      signal,
-      body: JSON.stringify({ fasta, include_live_lookup: includeLiveLookup }),
-    }),
-
-  h3Grid: (
-    p: { taxonId?: string | null; res?: H3Resolution } & Partial<TaxonFilters>,
-    signal?: AbortSignal,
-  ) =>
-    request<H3GridResponse>("/spatial/h3-grid", {
-      signal,
-      params: {
-        taxon_id: p.taxonId,
-        res: p.res ?? 5,
-        realm: p.realm,
+        q: p.q,
+        kingdom: p.kingdom,
+        bioregion: p.bioregion,
         iucn: p.iucn,
-        min_elev: p.minElev,
-        max_elev: p.maxElev,
-        year_from: p.yearFrom,
-        year_to: p.yearTo,
+        endemic: p.endemic === "" ? undefined : p.endemic === undefined ? undefined : p.endemic ? 1 : 0,
+        has_barcode: p.has_barcode === "" ? undefined : p.has_barcode === undefined ? undefined : p.has_barcode ? 1 : 0,
+        organ: p.organ,
+        habit: p.habit,
+        sort: p.sort,
+        limit: p.limit,
+        offset: p.offset,
       },
     }),
 
-  biogeography: (signal?: AbortSignal) =>
-    request<BiogeographyResponse>("/spatial/biogeography", { signal }),
+  speciesDetail: (slug: string, signal?: AbortSignal) =>
+    request<SpeciesDetailResponse>(`/species/${encodeURIComponent(slug)}`, { signal }),
 
-  darkspot: (p: { res?: H3Resolution; realm?: string; limit?: number }, signal?: AbortSignal) =>
-    request<DarkspotResponse>("/darkspot/score", {
-      signal,
-      params: { res: p.res ?? 5, realm: p.realm, limit: p.limit ?? 20 },
-    }),
+  occurrences: (
+    p: { species?: string; kingdom?: string; bioregion?: string; bbox?: string; limit?: number } = {},
+    signal?: AbortSignal,
+  ) => request<OccurrencesResponse>("/occurrences", { signal, params: p }),
 
-  ednaSample: (signal?: AbortSignal) => request<EdnaSampleResponse>("/edna/sample", { signal }),
+  h3Summary: (resolution: H3Resolution = 5, bioregion?: string, limit?: number, signal?: AbortSignal) =>
+    request<H3SummaryResponse>("/h3/summary", { signal, params: { resolution, bioregion, limit } }),
 
-  ednaProfileCsv: (csvText: string, signal?: AbortSignal) =>
-    request<EdnaProfileResponse>("/edna/profile", {
-      method: "POST",
-      signal,
-      body: JSON.stringify({ csv_text: csvText }),
-    }),
+  turnover: (signal?: AbortSignal) => request<TurnoverResponse>("/biogeography/turnover", { signal }),
 
-  ednaProfileFile: (file: File, signal?: AbortSignal) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    return request<EdnaProfileResponse>("/edna/profile", { method: "POST", signal, body: fd });
-  },
+  dnaMatch: (sequence: string, signal?: AbortSignal) =>
+    request<DnaMatchResponse>("/dna/match", { method: "POST", signal, body: JSON.stringify({ sequence }) }),
 
-  coupling: (target: CouplingTarget, realm?: string, signal?: AbortSignal) =>
-    request<unknown>(`/coupling/${target}`, { signal, params: { realm } }),
+  ednaAnalyze: (csv: string, signal?: AbortSignal) =>
+    request<EdnaAnalyzeResponse>("/edna/analyze", { method: "POST", signal, body: JSON.stringify({ csv }) }),
+
+  phylogenyTree: (
+    p: { kingdom?: string; bioregion?: string; has_barcode?: 0 | 1 } = {},
+    signal?: AbortSignal,
+  ) => request<PhylogenyResponse>("/phylogeny/tree", { signal, params: p }),
+
+  labs: (
+    p: { region?: LabRegion; q?: string; platform?: string; org_type?: string } = {},
+    signal?: AbortSignal,
+  ) => request<LabsResponse>("/labs", { signal, params: p }),
+
+  labDetail: (slug: string, signal?: AbortSignal) =>
+    request<GenomicLab>(`/labs/${encodeURIComponent(slug)}`, { signal }),
+
+  brinDatasets: (
+    p: { q?: string; category?: "genomik" | "biodiversitas"; live?: 0 | 1; limit?: number } = {},
+    signal?: AbortSignal,
+  ) => request<BrinDatasetsResponse>("/brin/datasets", { signal, params: p }),
+
+  indonesiaPublishers: (signal?: AbortSignal) => request<PublishersResponse>("/indonesia/publishers", { signal }),
+
+  gbifLive: (q: string, limit = 15, signal?: AbortSignal) =>
+    request<GbifLiveResponse>("/gbif/live", { signal, params: { q, limit } }),
 };
 
 /** Relative URL for display / curl snippets. */

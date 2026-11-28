@@ -1,22 +1,22 @@
-import type { GeoJsonFeatureCollection, TaxonFull } from "./types";
+import type { GeoJsonFeatureCollection, SpeciesItem } from "./types";
 
-const ACCESSED = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date().toISOString().slice(0, 10);
 
-/** Client-side fallback when the API payload lacks citations. */
-export function buildApa7(t: Pick<TaxonFull, "scientific_name" | "accession_id" | "gbif_taxon_key">): string {
+export function speciesApa7(s: Pick<SpeciesItem, "scientific_name" | "gbif_usage_key" | "accession">): string {
   const year = new Date().getFullYear();
-  const gbif = t.gbif_taxon_key ? ` GBIF Taxon Key ${t.gbif_taxon_key}.` : "";
-  return `transbulent.id. (${year}). BIO Transbulent: katalog sebaran dan barkode DNA ${t.scientific_name} (Versi 1.0) [Basis data]. https://bio.transbulent.id.${gbif} Akses ${t.accession_id}. Diakses ${ACCESSED()}.`;
+  const gbif = s.gbif_usage_key ? ` GBIF Backbone usageKey ${s.gbif_usage_key}.` : "";
+  const gb = s.accession ? ` Barkode: NCBI GenBank ${s.accession}.` : "";
+  return `transbulent.id. (${year}). BIO: katalog spesies ${s.scientific_name} [Basis data]. https://bio.transbulent.id.${gbif}${gb} Diakses ${today()}.`;
 }
 
-export function buildBibtex(t: Pick<TaxonFull, "taxon_id" | "scientific_name" | "accession_id">): string {
+export function speciesBibtex(s: Pick<SpeciesItem, "slug" | "scientific_name" | "accession">): string {
   const year = new Date().getFullYear();
-  return `@misc{bio_transbulent_${t.taxon_id.replace(/-/g, "_")}_${year},
+  return `@misc{bio_transbulent_${s.slug.replace(/-/g, "_")}_${year},
   author       = {{transbulent.id}},
-  title        = {BIO Transbulent: katalog sebaran dan barkode DNA {${t.scientific_name}}},
+  title        = {BIO: katalog spesies {${s.scientific_name}}},
   year         = {${year}},
-  howpublished = {\\url{https://bio.transbulent.id}},
-  note         = {Akses ${t.accession_id}. Diakses ${ACCESSED()}}
+  howpublished = {\\url{https://bio.transbulent.id/spesies/?id=${s.slug}}},
+  note         = {${s.accession ? `NCBI GenBank ${s.accession}. ` : ""}Diakses ${today()}}
 }`;
 }
 
@@ -56,6 +56,11 @@ export function downloadBlob(filename: string, content: string, mime: string): v
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadGeoJson(taxonId: string, fc: GeoJsonFeatureCollection): void {
-  downloadBlob(`${taxonId}.geojson`, JSON.stringify(fc, null, 2), "application/geo+json");
+export function downloadGeoJson(name: string, fc: GeoJsonFeatureCollection): void {
+  downloadBlob(`${name}.geojson`, JSON.stringify(fc, null, 2), "application/geo+json");
+}
+
+export function downloadFasta(slug: string, header: string, seq: string): void {
+  const lines = seq.match(/.{1,70}/g) ?? [];
+  downloadBlob(`${slug}.fasta`, `>${header}\n${lines.join("\n")}\n`, "text/plain");
 }

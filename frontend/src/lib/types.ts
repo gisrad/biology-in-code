@@ -1,86 +1,163 @@
-/** Types mirroring docs/API_CONTRACT.md (single source of truth). */
+/** Types mirroring docs/API_CONTRACT.md v2.0. Fields not guaranteed by the contract are optional. */
 
 export type Kingdom = "Plantae" | "Animalia" | "Fungi";
-export type IucnStatus = "CR" | "EN" | "VU" | "NT" | "LC";
-export type Realm = "Sunda" | "Wallacea" | "Sahul";
-export type MarkerGene = "rbcL" | "matK" | "COI" | "ITS" | "16S";
-export type PriorityTier = "Critical" | "High" | "Moderate" | "Surveyed";
-export type H3Resolution = 4 | 5 | 6;
+export type Bioregion = "Sundaland" | "Wallacea" | "Sahul";
+export type IucnStatus = "CR" | "EN" | "VU" | "NT" | "LC" | "DD" | "NE";
+export type GapTier = "Low" | "Moderate" | "High" | "Critical";
+export type LabRegion = "ID" | "ASEAN" | "GLOBAL";
+export type OrganTag = "daun" | "bunga" | "buah" | "kulit_batang" | "habitus" | "morfologi" | "habitat";
+export type H3Resolution = 4 | 5;
+export type Flag = 0 | 1 | boolean;
 
-export type Provenance =
-  | "curated_geoparquet"
-  | "curated_barcode_library"
-  | "hybrid_live_curated"
-  | "live_gbif"
-  | string;
+export interface DataSource {
+  id: string;
+  name: string;
+  api_type: string;
+  url?: string;
+  endpoint_url?: string;
+  portal_url: string;
+  status?: number;
+  status_code?: number;
+  region?: string;
+  license?: string | null;
+  verified_at?: string;
+  notes_id?: string | null;
+  notes_en?: string | null;
+}
+
+export interface HealthCounts {
+  species: number;
+  species_with_barcode: number;
+  occurrences: number;
+  h3_r4: number;
+  h3_r5: number;
+  genomic_labs: number;
+  brin_datasets: number;
+  id_publishers: number;
+}
 
 export interface HealthResponse {
   status: string;
-  duckdb_ready: boolean;
-  total_occurrences: number;
-  total_taxa: number;
-  h3_cells_r5: number;
-  provenance: Provenance;
   version: string;
+  database: string;
+  updated_at: string;
+  counts: HealthCounts;
+  data_sources: DataSource[];
 }
 
-export interface TaxonSummary {
-  taxon_id: string;
-  gbif_taxon_key: number | null;
+export interface SpeciesPhoto {
+  url: string;
+  thumb_url?: string;
+  attribution?: string | null;
+  license?: string | null;
+  source?: string | null;
+}
+
+export interface SpeciesItem {
+  id?: number;
+  slug: string;
+  gbif_usage_key?: number;
   scientific_name: string;
-  vernacular_name: string;
+  common_name_id: string;
+  common_name_en?: string | null;
   kingdom: Kingdom;
-  family: string;
+  phylum?: string | null;
+  class_name?: string | null;
+  order_name?: string | null;
+  family?: string | null;
+  genus?: string | null;
+  bioregion: Bioregion;
+  bioregions?: Bioregion[];
   iucn_status: IucnStatus;
-  endemic_id: boolean;
-  realms: Realm[];
-  marker_gene: MarkerGene;
-  accession_id: string;
-  bold_bin: string;
+  endemic: Flag;
+  protected_ri?: Flag;
+  habit?: string | null;
+  organ_tags?: string[];
+  gbif_id_count?: number;
   occurrence_count: number;
-  elevation_min_m: number;
-  elevation_max_m: number;
+  primary_photo_url: string;
+  primary_photo_thumb: string;
+  primary_photo_attribution?: string | null;
+  primary_photo_license?: string | null;
+  photos?: SpeciesPhoto[];
+  has_barcode: Flag;
+  accession?: string | null;
+  accession_url?: string | null;
+  gene?: string | null;
+  bp_length?: number | null;
+  gc_percent?: number | null;
+  plantnet_url?: string | null;
+  gbif_species_url: string;
+  summary_id?: string | null;
 }
 
-export interface TaxonSearchResponse {
-  query: string;
-  total_taxa: number;
-  total_occurrences: number;
-  provenance: Provenance;
-  live_gbif_count: number;
-  items: TaxonSummary[];
+export interface SpeciesListResponse {
+  total: number;
+  items: SpeciesItem[];
 }
 
-export interface TaxonFull {
-  taxon_id: string;
-  gbif_taxon_key: number | null;
+export interface SpeciesOccurrence {
+  gbif_id: string;
+  lat: number;
+  lon: number;
+  event_date?: string | null;
+  state_province?: string | null;
+  bioregion?: Bioregion;
+  institution_code?: string | null;
+  basis_of_record?: string | null;
+  recorded_by?: string | null;
+  occurrence_url: string;
+}
+
+export interface H3Cell {
+  h3_index: string;
+  resolution?: number;
+  center_lat: number;
+  center_lon: number;
+  occurrence_count: number;
+  species_count: number;
+  barcode_species_count: number;
+  endemic_count: number;
+  bioregion: Bioregion;
+  gap_score: number;
+  gap_tier: GapTier;
+}
+
+export interface SpeciesDetailResponse extends SpeciesItem {
+  definition?: string | null;
+  sequence?: string | null;
+  photos: SpeciesPhoto[];
+  occurrences: SpeciesOccurrence[];
+  h3_r5?: H3Cell[];
+}
+
+export interface OccurrencePoint {
+  gbif_id: string;
+  lat: number;
+  lon: number;
+  event_date?: string | null;
+  state_province?: string | null;
+  bioregion: Bioregion;
+  institution_code?: string | null;
+  publishing_country?: string | null;
+  occurrence_url: string;
+  slug: string;
   scientific_name: string;
-  vernacular_name: string;
+  common_name_id: string;
   kingdom: Kingdom;
-  family: string;
-  iucn_status: IucnStatus;
-  endemic_id: boolean;
-  realms: Realm[];
-  marker_gene: MarkerGene;
-  accession_id: string;
-  bold_bin: string;
-  reference_sequence: string;
-  ecological_notes_id: string;
-  elevation_min_m: number;
-  elevation_max_m: number;
+  primary_photo_thumb?: string;
+  primary_photo_url?: string;
 }
 
-export interface ElevationBin {
-  bin_label: string;
-  min_m: number;
-  max_m: number;
-  count: number;
+export interface OccurrencesResponse {
+  total?: number;
+  items: OccurrencePoint[];
 }
 
-export interface TaxonTraits {
-  root_depth_cm: number | null;
-  wood_density_g_cm3: number | null;
-  sla_cm2_g: number | null;
+export interface H3SummaryResponse {
+  resolution?: number;
+  total?: number;
+  cells: H3Cell[];
 }
 
 export type GeoJsonFeatureCollection = import("geojson").FeatureCollection<
@@ -88,149 +165,177 @@ export type GeoJsonFeatureCollection = import("geojson").FeatureCollection<
   import("geojson").GeoJsonProperties
 >;
 
-export interface TaxonDetailResponse {
-  taxon: TaxonFull;
-  occurrence_count: number;
-  realms_present: Realm[];
-  elevation_histogram: ElevationBin[];
-  traits: TaxonTraits | null;
-  citations: { apa7: string; bibtex: string };
-  geojson: GeoJsonFeatureCollection;
-  provenance: Provenance;
+export interface TurnoverResponse {
+  regions?: Array<{ name: Bioregion; species_count: number; endemic_count?: number }>;
+  matrix: Array<{ pair: string; whittaker_beta: number; jaccard_similarity?: number; shared_taxa?: number }>;
+  formula_note?: string;
+  lines?: GeoJsonFeatureCollection;
+  geojson?: GeoJsonFeatureCollection;
 }
 
-export interface SequenceMatch {
-  taxon_id: string;
+export interface SequencingReferral {
+  title?: string;
+  text?: string;
+  elsa_url?: string;
+  news_url?: string;
+  [k: string]: unknown;
+}
+
+export interface DnaMatch {
+  slug: string;
   scientific_name: string;
-  vernacular_name: string;
+  common_name_id: string;
+  primary_photo_url?: string;
+  primary_photo_thumb?: string;
+  accession?: string | null;
+  accession_url?: string | null;
+  gene?: string | null;
   identity_pct: number;
-  e_value: number;
-  bit_score: number;
-  marker_gene: MarkerGene;
-  accession_id: string;
-  bold_bin: string;
-  iucn_status: IucnStatus;
-  realm: Realm;
-  occurrence_count: number;
+  overlap_bp: number;
+  alignment?: { query_aligned: string; match_line: string; ref_aligned: string };
 }
 
-export interface SequenceMatchResponse {
-  valid: boolean;
-  sequence_id: string;
-  sequence_length: number;
-  gc_content_pct: number;
-  detected_marker: MarkerGene | null;
-  provenance: Provenance;
-  matches: SequenceMatch[];
-  top_taxon_geojson: GeoJsonFeatureCollection;
-  error?: string | null;
+export interface DnaMatchResponse {
+  sequence_length?: number;
+  gc_percent?: number;
+  matches: DnaMatch[];
+  gc_window?: Array<{ start: number; end?: number; gc: number; gc_percent?: number }>;
+  sequencing_referral?: SequencingReferral;
 }
 
-export interface H3Cell {
-  h3_index: string;
-  center_lat: number;
-  center_lon: number;
-  realm: Realm;
-  region_label: string;
-  observation_count: number;
-  species_richness: number;
-  mean_elevation_m: number;
-  env_heterogeneity: number;
-  darkspot_score: number;
-  priority_tier: PriorityTier;
-  top_species?: string | null;
-  /** true untuk sel perbatasan sintetis (kalibrasi Dark-Spot), bukan rekaman observasi */
-  is_synthetic?: boolean;
-}
-
-export interface H3GridResponse {
-  resolution: H3Resolution;
-  total_cells: number;
-  total_observations: number;
-  max_observations: number;
-  provenance: Provenance;
-  cells: H3Cell[];
-}
-
-export interface RealmSummary {
-  name: Realm;
-  area_label: string;
-  taxon_count: number;
-  endemic_count: number;
-  occurrence_count: number;
-  mean_darkspot: number;
-}
-
-export interface BetaPair {
-  pair: string;
-  whittaker_beta: number;
-  jaccard_similarity: number;
-  shared_taxa: number;
-}
-
-export interface BiogeographyResponse {
-  geojson: GeoJsonFeatureCollection;
-  realms: RealmSummary[];
-  beta_diversity: { formula_note: string; matrix: BetaPair[] };
-}
-
-export interface DarkspotResponse {
-  resolution: H3Resolution;
-  formula: string;
-  n_max: number;
-  total_cells: number;
-  critical_count: number;
-  high_count: number;
-  cells: H3Cell[];
-  top_priorities: H3Cell[];
-}
-
-export interface EdnaSampleResponse {
-  filename: string;
-  csv_text: string;
-  description: string;
-}
-
-export interface EdnaComposition {
+export interface EdnaTaxon {
   taxon: string;
   reads: number;
-  rel_abundance: number;
+  rel_abundance?: number;
+  slug?: string | null;
+  primary_photo_thumb?: string | null;
+  kingdom?: Kingdom | null;
+  bioregion?: Bioregion | null;
+  accession?: string | null;
 }
 
-export interface EdnaStation {
-  station_id: string;
-  station_name: string;
-  lat: number;
-  lon: number;
-  habitat: string;
+export interface EdnaAnalyzeResponse {
   total_reads: number;
-  richness: number;
+  richness?: number;
   shannon_h: number;
   simpson_1_d: number;
-  pielou_j: number;
-  dominant_taxon: string;
-  composition: EdnaComposition[];
+  chao1: number;
+  taxa?: EdnaTaxon[];
+  rank_abundance?: Array<{ rank: number; taxon: string; reads: number }>;
+  matched?: number;
+  unmatched?: string[];
+  sequencing_referral?: SequencingReferral;
 }
 
-export interface EdnaProfileResponse {
-  station_count: number;
-  total_reads: number;
-  unique_taxa: number;
-  stations: EdnaStation[];
-  bray_curtis: { station_ids: string[]; matrix: number[][] };
-  top_taxa_overall: Array<{ taxon: string; total_reads: number }>;
+export interface PhyloNode {
+  name: string;
+  rank: string;
+  children?: PhyloNode[];
+  slug?: string;
+  common_name_id?: string;
+  primary_photo_thumb?: string;
+  iucn_status?: IucnStatus;
+  has_barcode?: Flag;
+  bioregion?: Bioregion;
+  species_count?: number;
 }
 
-export type CouplingTarget = "morpho" | "drought" | "wind";
-
-export interface TaxonFilters {
-  q: string;
-  realm: Realm | "";
-  iucn: IucnStatus | "";
-  minElev: number | null;
-  maxElev: number | null;
-  yearFrom: number | null;
-  yearTo: number | null;
+export interface PhylogenyResponse {
+  tree: PhyloNode;
+  total?: number;
 }
 
-export type ExplorerMode = "search" | "fasta" | "darkspot" | "edna" | "coupling";
+export interface GenomicLab {
+  slug: string;
+  name: string;
+  short_name: string;
+  region: LabRegion;
+  org_type: string;
+  city: string;
+  country: string;
+  address: string;
+  lat: number;
+  lon: number;
+  maps_url: string;
+  website_url: string;
+  service_portal_url?: string | null;
+  news_reference_url?: string | null;
+  platforms: string[];
+  services_id: string;
+  services_en: string;
+  photo_url: string;
+  photo_source_url: string;
+  photo_attribution: string;
+  photo_license: string;
+  is_featured?: Flag;
+  sort_order?: number;
+}
+
+export interface LabsResponse {
+  total: number;
+  items: GenomicLab[];
+}
+
+export interface BrinDataset {
+  global_id: string;
+  title: string;
+  url: string;
+  published_at?: string | null;
+  publisher?: string | null;
+  authors?: string[];
+  subjects?: string[];
+  description?: string | null;
+  category?: string;
+}
+
+export interface BrinDatasetsResponse {
+  total?: number;
+  live?: boolean;
+  items: BrinDataset[];
+}
+
+export interface IdPublisher {
+  org_key: string;
+  title: string;
+  city?: string | null;
+  num_datasets: number;
+  homepage?: string | null;
+  gbif_url: string;
+  datasets?: Array<{ key?: string; title?: string; url?: string }>;
+}
+
+export interface PublishersResponse {
+  publishers: IdPublisher[];
+  data_sources: DataSource[];
+}
+
+export interface GbifLiveItem {
+  gbif_id: string;
+  scientific_name: string;
+  decimalLatitude?: number | null;
+  decimalLongitude?: number | null;
+  stateProvince?: string | null;
+  eventDate?: string | null;
+  institutionCode?: string | null;
+  occurrence_url: string;
+  image_url?: string | null;
+}
+
+export interface GbifLiveResponse {
+  total?: number;
+  items: GbifLiveItem[];
+}
+
+export interface SpeciesFilters {
+  q?: string;
+  kingdom?: Kingdom | "";
+  bioregion?: Bioregion | "";
+  iucn?: string;
+  endemic?: Flag | "";
+  has_barcode?: Flag | "";
+  organ?: string;
+  habit?: string;
+  sort?: "occurrences" | "name" | "endemic";
+  limit?: number;
+  offset?: number;
+}

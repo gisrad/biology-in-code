@@ -1,20 +1,21 @@
-import Link from "next/link";
+"use client";
 
-const PLATFORM = [
-  ["Explorer", "/explorer"],
-  ["Dark-Spot Radar", "/explorer?mode=darkspot"],
-  ["Profil eDNA", "/explorer?mode=edna"],
-  ["Metodologi", "/metodologi"],
+import Link from "next/link";
+import { BIO_MODULES } from "@/lib/modules";
+import { useI18n } from "@/lib/i18n";
+import { LangToggle } from "@/components/ui/Navbar";
+
+const SOURCES: Array<[string, string]> = [
+  ["BRIN RIN", "https://data.brin.go.id"],
+  ["ELSA BRIN", "https://elsa.brin.go.id"],
+  ["GBIF Indonesia", "https://www.gbif.org/country/ID/summary"],
+  ["NCBI GenBank", "https://www.ncbi.nlm.nih.gov/genbank/"],
+  ["iNaturalist", "https://www.inaturalist.org"],
+  ["Pl@ntNet Malesia", "https://identify.plantnet.org/id/k-malesia"],
 ];
-const SOURCES = [
-  ["GBIF", "https://www.gbif.org"],
-  ["BOLD Systems", "https://boldsystems.org"],
-  ["IUCN Red List", "https://www.iucnredlist.org"],
-  ["TRY Plant Traits", "https://www.try-db.org"],
-];
-const ECO = ["drought", "morpho", "wind"];
 
 export default function Footer() {
+  const { lang, t } = useI18n();
   return (
     <footer className="relative overflow-hidden bg-forest text-white">
       <div
@@ -30,21 +31,32 @@ export default function Footer() {
               <span className="eyebrow !text-[10.5px] normal-case text-white/55">by transbulent.id</span>
             </div>
             <p className="mt-4 max-w-sm text-[14.5px] leading-relaxed text-white/65">
-              Pencocokan barkode DNA, peta sebaran H3, dan radar titik gelap survei untuk keanekaragaman
-              hayati Indonesia.
+              {t(
+                "Spesies berfoto, barkode DNA asli dari NCBI GenBank, catatan lapangan GBIF Indonesia, dan direktori laboratorium sekuensing genom.",
+                "Photographed species, real NCBI GenBank DNA barcodes, GBIF Indonesia field records, and a directory of genomic sequencing labs.",
+              )}
             </p>
-            <p className="eyebrow mt-5 !text-[10.5px] text-jade">Font di-host sendiri · tanpa CDN eksternal</p>
+            <div className="mt-5">
+              <LangToggle light />
+            </div>
           </div>
-          <FooterCol title="Platform">
-            {PLATFORM.map(([l, h]) => (
-              <li key={l}>
-                <Link href={h} className="text-white/75 transition-colors hover:text-jade">
-                  {l}
+
+          <FooterCol title={t("Platform", "Platform")}>
+            {BIO_MODULES.map((m) => (
+              <li key={m.id}>
+                <Link href={m.href} className="text-white/75 transition-colors hover:text-jade">
+                  {lang === "en" ? m.labelEn : m.labelId}
                 </Link>
               </li>
             ))}
+            <li>
+              <Link href="/metodologi" className="text-white/75 transition-colors hover:text-jade">
+                {t("Metodologi", "Methodology")}
+              </Link>
+            </li>
           </FooterCol>
-          <FooterCol title="Sumber data">
+
+          <FooterCol title={t("Sumber data", "Data sources")}>
             {SOURCES.map(([l, h]) => (
               <li key={l}>
                 <a href={h} target="_blank" rel="noopener noreferrer" className="text-white/75 transition-colors hover:text-jade">
@@ -53,20 +65,40 @@ export default function Footer() {
               </li>
             ))}
           </FooterCol>
-          <FooterCol title="Subdomain">
-            {ECO.map((s) => (
-              <li key={s}>
-                <a href={`https://${s}.transbulent.id`} target="_blank" rel="noopener noreferrer" className="num-mono text-white/75 transition-colors hover:text-jade">
-                  {s}.transbulent.id
-                </a>
-              </li>
-            ))}
+
+          <FooterCol title={t("Proyek", "Project")}>
+            <li>
+              <a
+                href="https://github.com/gisrad/biology-in-code"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-white/75 transition-colors hover:text-jade"
+              >
+                {t("Kode sumber (GitHub)", "Source code (GitHub)")}
+              </a>
+            </li>
+            <li>
+              <Link href="/sumber-data" className="text-white/75 transition-colors hover:text-jade">
+                {t("Status API & provenans", "API status & provenance")}
+              </Link>
+            </li>
+            <li>
+              <a href="https://transbulent.id" target="_blank" rel="noopener noreferrer" className="num-mono text-white/75 transition-colors hover:text-jade">
+                transbulent.id
+              </a>
+            </li>
           </FooterCol>
         </div>
 
         <div className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.14] py-5">
-          <p className="text-[12.5px] text-white/50">© {new Date().getFullYear()} transbulent.id. Data kurasi berlabel jelas; rekaman GBIF langsung ditandai terpisah.</p>
-          <p className="eyebrow !text-[10.5px] text-white/40">v1.0.0</p>
+          <p className="text-[12.5px] text-white/50">
+            © {new Date().getFullYear()} transbulent.id.{" "}
+            {t(
+              "Foto milik fotografer masing-masing dengan lisensi tercantum; data GBIF dan NCBI mengikuti lisensi sumbernya.",
+              "Photos belong to their photographers under the licenses shown; GBIF and NCBI data follow their source licenses.",
+            )}
+          </p>
+          <p className="eyebrow !text-[10.5px] text-white/40">v2.0.0</p>
         </div>
       </div>
 

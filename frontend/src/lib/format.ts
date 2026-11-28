@@ -1,46 +1,56 @@
-import type { IucnStatus, PriorityTier, Provenance, Realm } from "./types";
+import type { Bioregion, Flag, GapTier, IucnStatus, LabRegion } from "./types";
 
-export const IUCN_STYLE: Record<IucnStatus, { fg: string; bg: string; label: string }> = {
-  LC: { fg: "#059669", bg: "#ECFDF5", label: "Risiko Rendah" },
-  NT: { fg: "#0D9488", bg: "#F0FDFA", label: "Hampir Terancam" },
-  VU: { fg: "#D97706", bg: "#FFFBEB", label: "Rentan" },
-  EN: { fg: "#EA580C", bg: "#FFF7ED", label: "Terancam" },
-  CR: { fg: "#E11D48", bg: "#FFF1F2", label: "Kritis" },
+export const IUCN_STYLE: Record<IucnStatus, { fg: string; bg: string; idLabel: string; enLabel: string }> = {
+  LC: { fg: "#059669", bg: "#ECFDF5", idLabel: "Risiko Rendah", enLabel: "Least Concern" },
+  NT: { fg: "#0D9488", bg: "#F0FDFA", idLabel: "Hampir Terancam", enLabel: "Near Threatened" },
+  VU: { fg: "#D97706", bg: "#FFFBEB", idLabel: "Rentan", enLabel: "Vulnerable" },
+  EN: { fg: "#EA580C", bg: "#FFF7ED", idLabel: "Terancam", enLabel: "Endangered" },
+  CR: { fg: "#E11D48", bg: "#FFF1F2", idLabel: "Kritis", enLabel: "Critically Endangered" },
+  DD: { fg: "#6B7280", bg: "#F3F4F6", idLabel: "Data Kurang", enLabel: "Data Deficient" },
+  NE: { fg: "#6B7280", bg: "#F3F4F6", idLabel: "Belum Dievaluasi", enLabel: "Not Evaluated" },
 };
 
-export const TIER_STYLE: Record<PriorityTier, { color: string; label: string }> = {
-  Critical: { color: "#E11D48", label: "Kritis" },
-  High: { color: "#EA580C", label: "Tinggi" },
-  Moderate: { color: "#F59E0B", label: "Sedang" },
-  Surveyed: { color: "#10B981", label: "Tersurvei" },
+export const GAP_STYLE: Record<GapTier, { color: string; idLabel: string; enLabel: string }> = {
+  Low: { color: "#10B981", idLabel: "Rendah", enLabel: "Low" },
+  Moderate: { color: "#F59E0B", idLabel: "Sedang", enLabel: "Moderate" },
+  High: { color: "#EA580C", idLabel: "Tinggi", enLabel: "High" },
+  Critical: { color: "#E11D48", idLabel: "Kritis", enLabel: "Critical" },
 };
 
-export const REALM_LABEL: Record<Realm, string> = {
-  Sunda: "Paparan Sunda",
-  Wallacea: "Wallacea",
-  Sahul: "Paparan Sahul",
+export const BIOREGION_COLOR: Record<Bioregion, string> = {
+  Sundaland: "#047857",
+  Wallacea: "#D97706",
+  Sahul: "#0D9488",
 };
 
-export function provenanceLabel(p: Provenance): string {
-  switch (p) {
-    case "curated_geoparquet":
-      return "Basis kurasi GeoParquet";
-    case "curated_barcode_library":
-      return "Barkode rujukan ilustratif";
-    case "hybrid_live_curated":
-      return "Kurasi + GBIF langsung";
-    case "live_gbif":
-      return "GBIF langsung";
-    default:
-      return p;
-  }
+export const BIOREGIONS: Bioregion[] = ["Sundaland", "Wallacea", "Sahul"];
+
+export const LAB_REGION_LABEL: Record<LabRegion, { id: string; en: string }> = {
+  ID: { id: "Indonesia", en: "Indonesia" },
+  ASEAN: { id: "ASEAN", en: "ASEAN" },
+  GLOBAL: { id: "Internasional", en: "International" },
+};
+
+export const isTrue = (v: Flag | null | undefined): boolean => v === true || v === 1;
+
+const nfId = new Intl.NumberFormat("id-ID");
+const nfEn = new Intl.NumberFormat("en-US");
+export const fmtInt = (n: number | null | undefined, lang: "id" | "en" = "id") =>
+  n === null || n === undefined || Number.isNaN(n) ? "—" : (lang === "en" ? nfEn : nfId).format(Math.round(n));
+export const fmtFixed = (n: number, d = 2, lang: "id" | "en" = "id") => {
+  const s = n.toFixed(d);
+  return lang === "en" ? s : s.replace(".", ",");
+};
+
+export function fmtDate(iso: string | null | undefined, lang: "id" | "en" = "id"): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return d.toLocaleDateString(lang === "en" ? "en-GB" : "id-ID", { year: "numeric", month: "short", day: "numeric" });
 }
 
-export const nf = new Intl.NumberFormat("id-ID");
-export const fmtInt = (n: number) => nf.format(Math.round(n));
-export const fmtFixed = (n: number, d = 2) => n.toFixed(d).replace(".", ",");
-
-export function fmtEvalue(e: number): string {
-  if (e === 0) return "0";
-  return e.toExponential(1).replace("e", "e");
+/** Hanya izinkan http(s) untuk URL dari data eksternal. */
+export function safeUrl(u: string | null | undefined): string | undefined {
+  if (!u) return undefined;
+  return /^https?:\/\//i.test(u) || u.startsWith("/") ? u : undefined;
 }

@@ -8,19 +8,20 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
+import { I18nProvider } from "@/lib/i18n";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://bio.transbulent.id"),
   title: {
-    default: "BIO — Atlas Keanekaragaman Hayati Nusantara | transbulent.id",
+    default: "BIO — Atlas Biodiversitas Indonesia | transbulent.id",
     template: "%s | BIO transbulent.id",
   },
   description:
-    "Cocokkan barkode DNA, petakan sebaran takson pada grid H3, dan temukan titik gelap survei keanekaragaman hayati Indonesia.",
+    "Katalog spesies Indonesia berfoto, catatan lapangan GBIF, barkode NCBI GenBank, peta H3, dan direktori laboratorium sekuensing genom.",
   openGraph: {
-    title: "BIO — Atlas Keanekaragaman Hayati Nusantara",
+    title: "BIO — Atlas Biodiversitas Indonesia",
     description:
-      "Sekuens ke peta: barkode DNA, grid H3, Dark-Spot Radar, dan profil eDNA untuk Nusantara.",
+      "Spesies berfoto, barkode DNA asli, peta celah sampling, data terbuka BRIN RIN, dan direktori lab sekuensing.",
     siteName: "BIO transbulent.id",
     locale: "id_ID",
     type: "website",
@@ -36,7 +37,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id">
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">
+        <I18nProvider>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

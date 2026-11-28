@@ -1,22 +1,28 @@
 /**
- * Cloudflare Worker Edge Gateway entrypoint for bio.transbulent.id.
- * IMPORTANT: Entrypoint exports ONLY `export default worker` at runtime
- * (plus type-only `Env`) to satisfy Cloudflare Workers runtime module validation.
+ * Cloudflare Worker v2.0 Entrypoint for bio.transbulent.id.
+ * CRITICAL: Exports ONLY `export default worker` at runtime (plus type-only `Env`)
+ * to satisfy Cloudflare Workers runtime module validation.
  */
 
-import { handleApiRequest } from "./api.ts";
+import { handleDnaMatch, handleEdnaAnalyze, handlePhylogenyTree } from "./routes/analysis.ts";
+import {
+  handleBiogeographyTurnover,
+  handleExportGeoJson,
+  handleH3Summary,
+  handleOccurrences,
+} from "./routes/geo.ts";
+import { handleHealth } from "./routes/health.ts";
+import {
+  handleBrinDatasets,
+  handleGbifLive,
+  handleIndonesiaPublishers,
+} from "./routes/indonesia.ts";
+import { handleGetLabDetail, handleListLabs } from "./routes/labs.ts";
+import { handleGetSpeciesDetail, handleListSpecies } from "./routes/species.ts";
 import { applyCorsHeaders, applySecurityHeaders } from "./security.ts";
+import { type Env, errorResponse } from "./types.ts";
 
-export interface Env {
-  ASSETS?: Fetcher;
-  BACKEND_ORIGIN?: string;
-  APP_VERSION?: string;
-}
-
-const STATIC_TRAILING_SLASH_ROUTES = new Set<string>([
-  "/explorer",
-  "/metodologi",
-]);
+export type { Env };
 
 function withModifiedHeaders(
   response: Response,
@@ -31,27 +37,72 @@ function withModifiedHeaders(
   });
 }
 
-async function proxyToBackendOrigin(
+async function routeApiRequest(
   request: Request,
   url: URL,
-  backendOrigin: string,
+  env: Env,
 ): Promise<Response> {
-  const upstreamBase = backendOrigin.replace(/\/+$/, "");
-  const upstreamUrl = `${upstreamBase}${url.pathname}${url.search}`;
-  const fwdHeaders = new Headers();
-  const contentType = request.headers.get("Content-Type");
-  if (contentType) fwdHeaders.set("Content-Type", contentType);
-  const accept = request.headers.get("Accept");
-  if (accept) fwdHeaders.set("Accept", accept);
+  const path = url.pathname.replace(/\/+$/, "");
+  const method = request.method.toUpperCase();
 
-  const init: RequestInit = {
-    method: request.method,
-    headers: fwdHeaders,
-  };
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    init.body = await request.arrayBuffer();
+  // Explicitly 404 any removed v1 /api/v1/coupling/* routes
+  if (path === "/api/v1/coupling" || path.startsWith("/api/v1/coupling/")) {
+    return errorResponse(404, `Endpoint '${path}' tidak tersedia pada v2.0.`);
   }
-  return fetch(upstreamUrl, init);
+
+  if (path === "/api/v1/health" && method === "GET") {
+    return handleHealth(env);
+  }
+  if (path === "/api/v1/species" && method === "GET") {
+    return handleListSpecies(url, env);
+  }
+  if (path.startsWith("/api/v1/species/") && method === "GET") {
+    const slug = decodeURIComponent(path.slice("/api/v1/species/".length));
+    if (slug && !slug.includes("/")) {
+      return handleGetSpeciesDetail(slug, env);
+    }
+  }
+  if (path === "/api/v1/occurrences" && method === "GET") {
+    return handleOccurrences(url, env);
+  }
+  if (path === "/api/v1/h3/summary" && method === "GET") {
+    return handleH3Summary(url, env);
+  }
+  if (path === "/api/v1/biogeography/turnover" && method === "GET") {
+    return handleBiogeographyTurnover(env);
+  }
+  if (path === "/api/v1/export/species.geojson" && method === "GET") {
+    return handleExportGeoJson(url, env);
+  }
+  if (path === "/api/v1/labs" && method === "GET") {
+    return handleListLabs(url, env);
+  }
+  if (path.startsWith("/api/v1/labs/") && method === "GET") {
+    const slug = decodeURIComponent(path.slice("/api/v1/labs/".length));
+    if (slug && !slug.includes("/")) {
+      return handleGetLabDetail(slug, env);
+    }
+  }
+  if (path === "/api/v1/brin/datasets" && method === "GET") {
+    return handleBrinDatasets(url, env);
+  }
+  if (path === "/api/v1/indonesia/publishers" && method === "GET") {
+    return handleIndonesiaPublishers(env);
+  }
+  if (path === "/api/v1/gbif/live" && method === "GET") {
+    return handleGbifLive(url);
+  }
+  if (path === "/api/v1/dna/match" && method === "POST") {
+    return handleDnaMatch(request, env);
+  }
+  if (path === "/api/v1/edna/analyze" && method === "POST") {
+    return handleEdnaAnalyze(request, env);
+  }
+  if (path === "/api/v1/phylogeny/tree" && method === "GET") {
+    return handlePhylogenyTree(url, env);
+  }
+
+  return errorResponse(404, `Endpoint '${path}' tidak ditemukan.`);
 }
 
 const worker: ExportedHandler<Env> = {
@@ -66,8 +117,8 @@ const worker: ExportedHandler<Env> = {
       return Response.redirect(httpsUrl.toString(), 308);
     }
 
-    // 2. API Routes (/api/v1/*)
-    if (url.pathname.startsWith("/api/v1/")) {
+    // 2. API Routes (/api/*)
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
       if (request.method === "OPTIONS") {
         const headers = new Headers();
         applyCorsHeaders(headers, origin);
@@ -75,11 +126,7 @@ const worker: ExportedHandler<Env> = {
         return new Response(null, { status: 204, headers });
       }
 
-      const apiResponse =
-        env.BACKEND_ORIGIN && env.BACKEND_ORIGIN.trim().length > 0
-          ? await proxyToBackendOrigin(request, url, env.BACKEND_ORIGIN.trim())
-          : await handleApiRequest(request, env);
-
+      const apiResponse = await routeApiRequest(request, url, env);
       return withModifiedHeaders(apiResponse, (headers) => {
         applyCorsHeaders(headers, origin);
         headers.set("X-Content-Type-Options", "nosniff");
@@ -97,7 +144,15 @@ const worker: ExportedHandler<Env> = {
     }
 
     let assetUrl = url;
-    if (STATIC_TRAILING_SLASH_ROUTES.has(url.pathname)) {
+    const isCleanPageRoute =
+      url.pathname !== "/" &&
+      !url.pathname.endsWith("/") &&
+      !url.pathname.startsWith("/_next/") &&
+      !url.pathname.startsWith("/images/") &&
+      !url.pathname.startsWith("/data/") &&
+      !/\.[a-z0-9]+$/i.test(url.pathname);
+
+    if (isCleanPageRoute) {
       assetUrl = new URL(url.toString());
       assetUrl.pathname = `${url.pathname}/`;
     }
@@ -112,7 +167,9 @@ const worker: ExportedHandler<Env> = {
       const iconUrl = new URL(url.toString());
       iconUrl.pathname = "/icon.svg";
       iconUrl.search = "";
-      const iconResp = await env.ASSETS.fetch(new Request(iconUrl.toString(), { method: "GET" }));
+      const iconResp = await env.ASSETS.fetch(
+        new Request(iconUrl.toString(), { method: "GET" }),
+      );
       if (iconResp.ok) {
         assetResponse = iconResp;
       }

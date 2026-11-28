@@ -1,5 +1,5 @@
 /**
- * Security, CSP, and strict CORS helpers for bio.transbulent.id Cloudflare Worker.
+ * Security, CSP, and strict CORS helpers for bio.transbulent.id Cloudflare Worker v2.0.
  * Kept in a non-entry module because Cloudflare Workers entrypoints may only
  * export handlers/classes at runtime.
  */
@@ -9,14 +9,15 @@ const ALLOWED_LOCAL_ORIGINS = new Set<string>([
   "http://localhost:3000",
   "http://127.0.0.1:3000",
   "http://127.0.0.1:8787",
+  "https://127.0.0.1:8787",
 ]);
 
 export const CONTENT_SECURITY_POLICY =
   "default-src 'self'; " +
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; " +
   "style-src 'self' 'unsafe-inline'; " +
-  "img-src 'self' data: blob: https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com; " +
-  "connect-src 'self' https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://api.gbif.org https://cloudflareinsights.com; " +
+  "img-src 'self' data: blob: https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://inaturalist-open-data.s3.amazonaws.com https://static.inaturalist.org https://upload.wikimedia.org https://thumb.wikimedia.org https://miniox.brin.go.id; " +
+  "connect-src 'self' https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://api.gbif.org https://data.brin.go.id https://cloudflareinsights.com; " +
   "font-src 'self' https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com; " +
   "worker-src 'self' blob:; " +
   "child-src blob:; " +

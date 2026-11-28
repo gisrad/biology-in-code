@@ -16,6 +16,13 @@
       "custom_domain": true
     }
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bio-transbulent",
+      "database_id": "1b0fff5a-54f7-4337-aab2-cbb23d2a4a21"
+    }
+  ],
   "assets": {
     "directory": "../frontend/out",
     "binding": "ASSETS",
@@ -23,6 +30,6 @@
     "not_found_handling": "404-page"
   },
   "vars": {
-    "APP_VERSION": "1.0.0"
+    "APP_VERSION": "2.0.0"
   }
 }

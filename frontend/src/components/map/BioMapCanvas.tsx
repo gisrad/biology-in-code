@@ -7,83 +7,108 @@ import { MapboxOverlay } from '@deck.gl/mapbox';
 import { H3HexagonLayer } from '@deck.gl/geo-layers';
 import { GeoJsonLayer, ScatterplotLayer } from '@deck.gl/layers';
 import type { PickingInfo } from '@deck.gl/core';
-import { Compass, Layers, Box, RotateCcw } from 'lucide-react';
+import { Box, Compass, Layers, Moon, RotateCcw, Sun } from 'lucide-react';
 import type {
-  BiogeographyResponse,
-  EdnaStation,
   GeoJsonFeatureCollection,
+  GenomicLab,
   H3Cell,
   H3Resolution,
+  OccurrencePoint,
 } from '@/lib/types';
-import { useBioStore } from '@/store/useBioStore';
-import { fmtFixed, fmtInt, REALM_LABEL, TIER_STYLE } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
+import { BIOREGION_COLOR, fmtFixed, fmtInt, GAP_STYLE, isTrue } from '@/lib/format';
 
-export interface BioMapCanvasProps {
-  cells: H3Cell[];
-  maxObservations: number;
-  biogeography: BiogeographyResponse | null;
-  taxonGeoJson: GeoJsonFeatureCollection | null;
-  selectedTaxonName?: string | null;
-  loading?: boolean;
+export interface MapLayerFlags {
+  occurrences: boolean;
+  h3: boolean;
+  wallace: boolean;
+  weber: boolean;
+  lydekker: boolean;
+  labs: boolean;
 }
 
-interface OccurrencePoint {
-  lon: number;
+export interface FlyTarget {
   lat: number;
-  scientific_name: string;
-  vernacular_name?: string;
-  province?: string;
-  island?: string;
-  elevation_m?: number;
-  year?: number;
-  basis_of_record?: string;
+  lon: number;
+  zoom?: number;
+  nonce: number;
+}
+
+export interface BioMapCanvasProps {
+  occurrences: OccurrencePoint[];
+  cells: H3Cell[];
+  h3Resolution: H3Resolution;
+  h3Metric: 'density' | 'gap';
+  extruded: boolean;
+  biogeographyLines: GeoJsonFeatureCollection | null;
+  labs: GenomicLab[];
+  layers: MapLayerFlags;
+  basemap: 'light' | 'dark';
+  selectedOccurrence: OccurrencePoint | null;
+  selectedCell: H3Cell | null;
+  selectedLab: GenomicLab | null;
+  flyTarget: FlyTarget | null;
+  sidebarOpen: boolean;
+  inspectorOpen: boolean;
+  loading?: boolean;
+  onSelectOccurrence: (occ: OccurrencePoint) => void;
+  onSelectCell: (cell: H3Cell) => void;
+  onSelectLab: (lab: GenomicLab) => void;
+  onToggleExtruded: () => void;
+  onToggleBasemap: () => void;
+  onToggleLayer: (k: keyof MapLayerFlags) => void;
 }
 
 type HoverPayload =
   | { kind: 'h3'; x: number; y: number; cell: H3Cell }
-  | { kind: 'occurrence'; x: number; y: number; point: OccurrencePoint }
-  | { kind: 'edna'; x: number; y: number; station: EdnaStation }
+  | { kind: 'occurrence'; x: number; y: number; occ: OccurrencePoint }
+  | { kind: 'lab'; x: number; y: number; lab: GenomicLab }
   | { kind: 'bio'; x: number; y: number; name: string; subtitle: string };
 
-const POSITRON_STYLE =
+const CARTO_LIGHT =
   'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+const CARTO_DARK =
+  'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
 
-const FALLBACK_STYLE: maplibregl.StyleSpecification = {
-  version: 8,
-  name: 'BIO Transbulent Botanical Fallback',
-  sources: {
-    indonesia: {
-      type: 'geojson',
-      data: '/data/indonesia-basemap-fallback.geojson',
-    },
-  },
-  layers: [
-    {
-      id: 'background',
-      type: 'background',
-      paint: { 'background-color': '#EAF3EF' },
-    },
-    {
-      id: 'indonesia-land',
-      type: 'fill',
-      source: 'indonesia',
-      paint: {
-        'fill-color': '#FFFFFF',
-        'fill-opacity': 0.96,
+function makeFallbackStyle(mode: 'light' | 'dark'): maplibregl.StyleSpecification {
+  const dark = mode === 'dark';
+  return {
+    version: 8,
+    name: dark ? 'BIO Fallback Dark' : 'BIO Fallback Light',
+    sources: {
+      indonesia: {
+        type: 'geojson',
+        data: '/data/indonesia-basemap-fallback.geojson',
       },
     },
-    {
-      id: 'indonesia-coast',
-      type: 'line',
-      source: 'indonesia',
-      paint: {
-        'line-color': '#047857',
-        'line-opacity': 0.28,
-        'line-width': 1.1,
+    layers: [
+      {
+        id: 'background',
+        type: 'background',
+        paint: { 'background-color': dark ? '#0B1220' : '#EAF3EF' },
       },
-    },
-  ],
-};
+      {
+        id: 'indonesia-land',
+        type: 'fill',
+        source: 'indonesia',
+        paint: {
+          'fill-color': dark ? '#162235' : '#FFFFFF',
+          'fill-opacity': 0.96,
+        },
+      },
+      {
+        id: 'indonesia-coast',
+        type: 'line',
+        source: 'indonesia',
+        paint: {
+          'line-color': dark ? '#34D399' : '#047857',
+          'line-opacity': dark ? 0.35 : 0.28,
+          'line-width': 1.1,
+        },
+      },
+    ],
+  };
+}
 
 const NUSANTARA_BOUNDS: [[number, number], [number, number]] = [
   [94.5, -11.2],
@@ -92,10 +117,34 @@ const NUSANTARA_BOUNDS: [[number, number], [number, number]] = [
 
 function getFitPadding() {
   if (typeof window !== 'undefined' && window.innerWidth < 640) {
-    return { top: 56, bottom: 84, left: 10, right: 10 };
+    return { top: 56, bottom: 86, left: 10, right: 10 };
   }
-  return { top: 44, bottom: 72, left: 24, right: 24 };
+  return { top: 44, bottom: 76, left: 24, right: 24 };
 }
+
+const PULSE_BASE_RADIUS_M: Record<H3Resolution, number> = {
+  4: 18000,
+  5: 7500,
+};
+
+const PULSE_PERIOD_MS = 2600;
+const PULSE_FRAME_INTERVAL_MS = 1000 / 24;
+
+// Density emerald ramp: #D1FAE5 -> #10B981 -> #047857 -> #042419
+const DENSITY_RAMP: Array<[number, number, number, number]> = [
+  [209, 250, 229, 175],
+  [16, 185, 129, 200],
+  [4, 120, 87, 220],
+  [4, 36, 25, 238],
+];
+
+// Sampling gap ramp: #FEF3C7 -> #F59E0B -> #EA580C -> #E11D48
+const GAP_RAMP: Array<[number, number, number, number]> = [
+  [254, 243, 199, 175],
+  [245, 158, 11, 205],
+  [234, 88, 12, 225],
+  [225, 29, 72, 240],
+];
 
 function interpolateColor(
   stops: Array<[number, number, number, number]>,
@@ -115,40 +164,14 @@ function interpolateColor(
   ];
 }
 
-const PULSE_BASE_RADIUS_M: Record<H3Resolution, number> = {
-  4: 18000,
-  5: 7500,
-  6: 3000,
-};
+function hexToRgba(hex: string, alpha: number): [number, number, number, number] {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16) || 4;
+  const g = parseInt(clean.slice(2, 4), 16) || 120;
+  const b = parseInt(clean.slice(4, 6), 16) || 87;
+  return [r, g, b, alpha];
+}
 
-const PULSE_PERIOD_MS = 2600;
-const PULSE_FRAME_INTERVAL_MS = 1000 / 24;
-
-// Biodiversity Richness/Density emerald ramp: #D1FAE5 -> #10B981 -> #047857 -> #042419
-const EMERALD_RAMP: Array<[number, number, number, number]> = [
-  [209, 250, 229, 175],
-  [16, 185, 129, 200],
-  [4, 120, 87, 220],
-  [4, 36, 25, 235],
-];
-
-// Dark-Spot Priority Radar ramp: #FEF3C7 -> #F59E0B -> #EA580C -> #E11D48
-const DARKSPOT_RAMP: Array<[number, number, number, number]> = [
-  [254, 243, 199, 175],
-  [245, 158, 11, 205],
-  [234, 88, 12, 225],
-  [225, 29, 72, 240],
-];
-
-// Shannon H' color ramp for eDNA stations
-const SHANNON_RAMP: Array<[number, number, number, number]> = [
-  [245, 158, 11, 230],
-  [16, 185, 129, 235],
-  [4, 120, 87, 245],
-  [4, 36, 25, 250],
-];
-
-/** Subdivide a LineString into dashed MultiLineString segments (zero extra deck.gl extensions). */
 function toDashedMultiLine(
   coords: number[][],
   dashLenDeg: number,
@@ -187,18 +210,13 @@ function toDashedMultiLine(
         dy = y2 - y1;
         segLen = Math.hypot(dx, dy);
       } else {
-        if (draw) {
-          currentSeg.push([x2, y2]);
-        }
+        if (draw) currentSeg.push([x2, y2]);
         remaining -= segLen;
         segLen = 0;
       }
     }
   }
-
-  if (draw && currentSeg.length >= 2) {
-    segments.push(currentSeg);
-  }
+  if (draw && currentSeg.length >= 2) segments.push(currentSeg);
   return segments;
 }
 
@@ -207,71 +225,67 @@ function getLineStyle(lineId: string): {
   width: number;
   dash: [number, number] | null;
 } {
-  if (lineId === 'wallace_line') {
-    // Solid crimson-rose stroke
-    return { color: [225, 29, 72, 235], width: 3, dash: null };
+  if (lineId.includes('wallace')) {
+    return { color: [225, 29, 72, 235], width: 2.8, dash: null };
   }
-  if (lineId === 'weber_line') {
-    // Long-dashed deep amber stroke
-    return { color: [217, 119, 6, 235], width: 2.6, dash: [0.55, 0.32] };
+  if (lineId.includes('weber')) {
+    return { color: [217, 119, 6, 235], width: 2.5, dash: [0.55, 0.32] };
   }
-  // Lydekker Line: short-dashed deep teal-emerald stroke
-  return { color: [13, 148, 136, 235], width: 2.6, dash: [0.28, 0.24] };
+  return { color: [13, 148, 136, 235], width: 2.5, dash: [0.28, 0.24] };
 }
 
 export default function BioMapCanvas({
+  occurrences,
   cells,
-  maxObservations,
-  biogeography,
-  taxonGeoJson,
-  selectedTaxonName,
+  h3Resolution,
+  h3Metric,
+  extruded,
+  biogeographyLines,
+  labs,
+  layers,
+  basemap,
+  selectedOccurrence,
+  selectedCell,
+  selectedLab,
+  flyTarget,
+  sidebarOpen,
+  inspectorOpen,
   loading = false,
+  onSelectOccurrence,
+  onSelectCell,
+  onSelectLab,
+  onToggleExtruded,
+  onToggleBasemap,
+  onToggleLayer,
 }: BioMapCanvasProps) {
+  const { lang, t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const fallbackAppliedRef = useRef(false);
+  const lastBasemapRef = useRef<'light' | 'dark'>(basemap);
 
   const [hover, setHover] = useState<HoverPayload | null>(null);
   const [layerMenuOpen, setLayerMenuOpen] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [pulsePhase, setPulsePhase] = useState(0);
 
-  const darkspotOn = useBioStore((s) => s.darkspotOn);
-  const h3Resolution = useBioStore((s) => s.h3Resolution);
-  const extruded = useBioStore((s) => s.extruded);
-  const layers = useBioStore((s) => s.layers);
-  const ednaResult = useBioStore((s) => s.ednaResult);
-  const selectedCell = useBioStore((s) => s.selectedCell);
-  const selectedStationId = useBioStore((s) => s.selectedStationId);
-  const flyTarget = useBioStore((s) => s.flyTarget);
-  const sidebarOpen = useBioStore((s) => s.sidebarOpen);
-  const inspectorOpen = useBioStore((s) => s.inspectorOpen);
-  const setExtruded = useBioStore((s) => s.setExtruded);
-  const toggleLayer = useBioStore((s) => s.toggleLayer);
-  const selectCell = useBioStore((s) => s.selectCell);
-  const selectStation = useBioStore((s) => s.selectStation);
-  const flyTo = useBioStore((s) => s.flyTo);
-
-  // Data-driven critical dark-spot cells for radar pulse overlay
   const criticalCells = useMemo(
-    () => cells.filter((c) => c.priority_tier === 'Critical'),
+    () => cells.filter((c) => c.gap_tier === 'Critical'),
     [cells],
   );
 
-  // Throttled ~24 FPS cyclic pulse (0 -> 1, ~2.6s period) for Critical Dark-Spot cells
+  // Throttled ~24 FPS pulse for Critical sampling-gap cells (active only in H3 Gap mode)
   useEffect(() => {
-    const active = darkspotOn && layers.h3 && criticalCells.length > 0;
+    const active = layers.h3 && h3Metric === 'gap' && criticalCells.length > 0;
     if (!active || typeof window === 'undefined') {
       setPulsePhase(0);
       return;
     }
 
-    const reducedMotionQuery = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    );
-    if (reducedMotionQuery.matches) {
-      setPulsePhase(0.2);
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (mq.matches) {
+      setPulsePhase(0.22);
       return;
     }
 
@@ -280,141 +294,91 @@ export default function BioMapCanvas({
     let lastEmit = 0;
 
     const tick = (now: number) => {
-      if (document.hidden || reducedMotionQuery.matches) {
+      if (document.hidden || mq.matches) {
         rafId = null;
         return;
       }
       if (now - lastEmit >= PULSE_FRAME_INTERVAL_MS) {
         lastEmit = now;
-        const nextPhase = ((now - startTime) % PULSE_PERIOD_MS) / PULSE_PERIOD_MS;
-        setPulsePhase(nextPhase);
+        setPulsePhase(((now - startTime) % PULSE_PERIOD_MS) / PULSE_PERIOD_MS);
       }
       rafId = window.requestAnimationFrame(tick);
     };
 
     const startLoop = () => {
-      if (rafId !== null || document.hidden || reducedMotionQuery.matches) return;
+      if (rafId !== null || document.hidden || mq.matches) return;
       startTime = performance.now();
       lastEmit = 0;
       rafId = window.requestAnimationFrame(tick);
     };
-
     const stopLoop = () => {
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
         rafId = null;
       }
     };
-
-    const handleVisibility = () => {
-      if (document.hidden) {
-        stopLoop();
-      } else {
-        startLoop();
-      }
-    };
-
-    const handleMotionChange = (e: MediaQueryListEvent) => {
+    const onVisibility = () => (document.hidden ? stopLoop() : startLoop());
+    const onMotion = (e: MediaQueryListEvent) => {
       if (e.matches) {
         stopLoop();
-        setPulsePhase(0.2);
+        setPulsePhase(0.22);
       } else {
         startLoop();
       }
     };
 
     startLoop();
-    document.addEventListener('visibilitychange', handleVisibility);
-    reducedMotionQuery.addEventListener('change', handleMotionChange);
-
+    document.addEventListener('visibilitychange', onVisibility);
+    mq.addEventListener('change', onMotion);
     return () => {
       stopLoop();
-      document.removeEventListener('visibilitychange', handleVisibility);
-      reducedMotionQuery.removeEventListener('change', handleMotionChange);
+      document.removeEventListener('visibilitychange', onVisibility);
+      mq.removeEventListener('change', onMotion);
     };
-  }, [darkspotOn, layers.h3, criticalCells.length]);
+  }, [layers.h3, h3Metric, criticalCells.length]);
 
-  // Parse taxon occurrence GeoJSON points
-  const occurrencePoints = useMemo<OccurrencePoint[]>(() => {
-    if (!taxonGeoJson?.features) return [];
-    const pts: OccurrencePoint[] = [];
-    for (const f of taxonGeoJson.features) {
-      if (f.geometry?.type !== 'Point') continue;
-      const coords = f.geometry.coordinates as number[];
-      if (!Array.isArray(coords) || coords.length < 2) continue;
-      const p = (f.properties ?? {}) as Record<string, unknown>;
-      pts.push({
-        lon: Number(coords[0]),
-        lat: Number(coords[1]),
-        scientific_name:
-          String(p.scientific_name ?? selectedTaxonName ?? 'Takson Terpilih'),
-        vernacular_name: p.vernacular_name ? String(p.vernacular_name) : undefined,
-        province: p.province ? String(p.province) : undefined,
-        island: p.island ? String(p.island) : undefined,
-        elevation_m:
-          p.elevation_m !== undefined && p.elevation_m !== null
-            ? Number(p.elevation_m)
-            : undefined,
-        year: p.year !== undefined && p.year !== null ? Number(p.year) : undefined,
-        basis_of_record: p.basis_of_record ? String(p.basis_of_record) : undefined,
-      });
-    }
-    return pts;
-  }, [taxonGeoJson, selectedTaxonName]);
+  // Preprocess Wallace / Weber / Lydekker GeoJSON lines
+  const lineFeatures = useMemo(() => {
+    const raw = biogeographyLines?.features ?? [];
+    const out: GeoJsonFeatureCollection['features'] = [];
 
-  // Split biogeography features into realms vs lines (with dashed geometry preprocessing)
-  const { realmFeatures, lineFeatures } = useMemo(() => {
-    const rawFeatures = biogeography?.geojson?.features ?? [];
-    const realms: GeoJsonFeatureCollection['features'] = [];
-    const lines: GeoJsonFeatureCollection['features'] = [];
-
-    for (const f of rawFeatures) {
+    for (const f of raw) {
       const props = (f.properties ?? {}) as Record<string, unknown>;
-      const fType = String(props.feature_type ?? '');
-      const fid = String(
-        (f as { id?: unknown }).id ?? props.id ?? props.realm_key ?? '',
-      );
+      const fType = String(props.feature_type ?? 'line');
+      if (fType === 'realm') continue;
 
-      if (fType === 'realm') {
-        realms.push({
-          ...f,
-          properties: { ...props, _id: fid },
+      const rawId = String(
+        (f as { id?: unknown }).id ?? props.id ?? props.name ?? '',
+      ).toLowerCase();
+
+      const enabled =
+        (rawId.includes('wallace') && layers.wallace) ||
+        (rawId.includes('weber') && layers.weber) ||
+        (rawId.includes('lydekker') && layers.lydekker);
+
+      if (!enabled) continue;
+
+      const style = getLineStyle(rawId);
+      if (style.dash && f.geometry?.type === 'LineString') {
+        const dashed = toDashedMultiLine(
+          f.geometry.coordinates as number[][],
+          style.dash[0],
+          style.dash[1],
+        );
+        out.push({
+          type: 'Feature',
+          geometry: { type: 'MultiLineString', coordinates: dashed },
+          properties: { ...props, _lineKey: rawId },
         });
-      } else if (fType === 'line') {
-        const lineKey = fid.toLowerCase();
-        const enabled =
-          (lineKey.includes('wallace') && layers.wallace) ||
-          (lineKey.includes('weber') && layers.weber) ||
-          (lineKey.includes('lydekker') && layers.lydekker);
-
-        if (!enabled) continue;
-
-        const style = getLineStyle(lineKey);
-        if (style.dash && f.geometry?.type === 'LineString') {
-          const dashed = toDashedMultiLine(
-            f.geometry.coordinates as number[][],
-            style.dash[0],
-            style.dash[1],
-          );
-          lines.push({
-            type: 'Feature',
-            geometry: {
-              type: 'MultiLineString',
-              coordinates: dashed,
-            },
-            properties: { ...props, _lineKey: lineKey },
-          });
-        } else {
-          lines.push({
-            ...f,
-            properties: { ...props, _lineKey: lineKey },
-          });
-        }
+      } else {
+        out.push({
+          ...f,
+          properties: { ...props, _lineKey: rawId },
+        });
       }
     }
-
-    return { realmFeatures: realms, lineFeatures: lines };
-  }, [biogeography, layers.wallace, layers.weber, layers.lydekker]);
+    return out;
+  }, [biogeographyLines, layers.wallace, layers.weber, layers.lydekker]);
 
   // Initialize MapLibre GL + MapboxOverlay once
   useEffect(() => {
@@ -423,7 +387,7 @@ export default function BioMapCanvas({
     const padding = getFitPadding();
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: POSITRON_STYLE,
+      style: basemap === 'dark' ? CARTO_DARK : CARTO_LIGHT,
       bounds: NUSANTARA_BOUNDS,
       fitBoundsOptions: { padding },
       minZoom: 1.8,
@@ -442,10 +406,7 @@ export default function BioMapCanvas({
       'bottom-right',
     );
 
-    const overlay = new MapboxOverlay({
-      interleaved: false,
-      layers: [],
-    });
+    const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
 
     let readyMarked = false;
     const markReady = () => {
@@ -460,12 +421,12 @@ export default function BioMapCanvas({
     });
     map.once('render', markReady);
     map.once('styledata', markReady);
-    const readyFallbackTimer = setTimeout(markReady, 2200);
+    const timer = setTimeout(markReady, 2200);
 
     map.on('error', () => {
       if (!fallbackAppliedRef.current) {
         fallbackAppliedRef.current = true;
-        map.setStyle(FALLBACK_STYLE);
+        map.setStyle(makeFallbackStyle(lastBasemapRef.current));
       }
       markReady();
     });
@@ -474,22 +435,29 @@ export default function BioMapCanvas({
     mapRef.current = map;
     overlayRef.current = overlay;
 
-    // Resize observer so collapsing sidebar/inspector never leaves blank canvas strips
-    const ro = new ResizeObserver(() => {
-      map.resize();
-    });
+    const ro = new ResizeObserver(() => map.resize());
     ro.observe(containerRef.current);
 
     return () => {
-      clearTimeout(readyFallbackTimer);
+      clearTimeout(timer);
       ro.disconnect();
       overlayRef.current = null;
       mapRef.current = null;
       map.remove();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Ensure MapLibre resizes cleanly after sidebar / inspector collapse transitions
+  // Switch basemap cleanly between CARTO Positron & Dark Matter
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || lastBasemapRef.current === basemap) return;
+    lastBasemapRef.current = basemap;
+    fallbackAppliedRef.current = false;
+    map.setStyle(basemap === 'dark' ? CARTO_DARK : CARTO_LIGHT);
+  }, [basemap]);
+
+  // Resize map cleanly after drawer toggles
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -497,73 +465,42 @@ export default function BioMapCanvas({
     return () => clearTimeout(t);
   }, [sidebarOpen, inspectorOpen]);
 
-  // Animate pitch smoothly on 2D/3D extrusion toggle
+  // Smooth pitch transition on 2D/3D toggle
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     map.easeTo({
       pitch: extruded ? 45 : 0,
       bearing: extruded ? -8 : 0,
-      duration: 650,
+      duration: 600,
     });
   }, [extruded]);
 
-  // Smooth flyTo when flyTarget updates
+  // Smooth flyTo camera transitions
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !flyTarget) return;
     map.flyTo({
       center: [flyTarget.lon, flyTarget.lat],
       zoom: flyTarget.zoom ?? 6.8,
-      duration: 1100,
+      duration: 1000,
       essential: true,
     });
   }, [flyTarget]);
 
-  // Update deck.gl overlay layers reactively
+  // Update deck.gl overlay layers
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay) return;
 
-    const safeMaxObs = Math.max(maxObservations, 1);
+    const maxCellOcc = Math.max(...cells.map((c) => c.occurrence_count), 1);
     const activeLayers = [];
 
-    // 1. Biogeography Realm Polygons (Sunda / Wallacea / Sahul)
-    if (layers.realms && realmFeatures.length > 0) {
-      activeLayers.push(
-        new GeoJsonLayer({
-          id: 'biogeography-realms',
-          data: {
-            type: 'FeatureCollection',
-            features: realmFeatures,
-          },
-          stroked: true,
-          filled: true,
-          lineWidthMinPixels: 1.2,
-          getFillColor: (f) => {
-            const props = (f.properties ?? {}) as Record<string, unknown>;
-            const key = String(props.realm_key ?? props._id ?? '').toLowerCase();
-            if (key.includes('wallacea')) return [217, 119, 6, 24];
-            if (key.includes('sahul')) return [13, 148, 136, 22];
-            return [4, 120, 87, 20];
-          },
-          getLineColor: (f) => {
-            const props = (f.properties ?? {}) as Record<string, unknown>;
-            const key = String(props.realm_key ?? props._id ?? '').toLowerCase();
-            if (key.includes('wallacea')) return [217, 119, 6, 95];
-            if (key.includes('sahul')) return [13, 148, 136, 90];
-            return [4, 120, 87, 85];
-          },
-          pickable: false,
-        }),
-      );
-    }
-
-    // 2. H3 Hexagon Layer (Biodiversity Richness vs Dark-Spot Radar)
+    // 1. H3 Hexagon Layer (100% real GBIF occurrences)
     if (layers.h3 && cells.length > 0) {
       activeLayers.push(
         new H3HexagonLayer<H3Cell>({
-          id: 'h3-biodiversity-grid',
+          id: 'h3-gbif-grid',
           data: cells,
           pickable: true,
           wireframe: false,
@@ -575,101 +512,94 @@ export default function BioMapCanvas({
           elevationScale: 1,
           getHexagon: (d) => d.h3_index,
           getFillColor: (d) => {
-            if (darkspotOn) {
-              return interpolateColor(DARKSPOT_RAMP, d.darkspot_score);
+            if (h3Metric === 'gap') {
+              return interpolateColor(GAP_RAMP, d.gap_score);
             }
-            const norm =
-              Math.log1p(d.observation_count) / Math.log1p(safeMaxObs);
-            return interpolateColor(EMERALD_RAMP, norm);
+            const norm = Math.log1p(d.occurrence_count) / Math.log1p(maxCellOcc);
+            return interpolateColor(DENSITY_RAMP, norm);
           },
           getLineColor: (d) => {
             if (selectedCell && d.h3_index === selectedCell.h3_index) {
-              return [4, 36, 25, 255];
+              return basemap === 'dark' ? [52, 211, 153, 255] : [4, 36, 25, 255];
             }
-            return darkspotOn ? [255, 255, 255, 165] : [4, 36, 25, 90];
+            return h3Metric === 'gap'
+              ? [255, 255, 255, 165]
+              : basemap === 'dark'
+                ? [52, 211, 153, 95]
+                : [4, 36, 25, 90];
           },
           lineWidthMinPixels: 0.75,
           getLineWidth: (d) =>
             selectedCell && d.h3_index === selectedCell.h3_index ? 2.5 : 1,
           getElevation: (d) => {
             if (!extruded) return 0;
-            if (darkspotOn) {
-              return Math.max(8000, d.darkspot_score * 165000);
+            if (h3Metric === 'gap') {
+              return Math.max(8000, d.gap_score * 165000);
             }
-            const norm =
-              Math.log1p(d.observation_count) / Math.log1p(safeMaxObs);
+            const norm = Math.log1p(d.occurrence_count) / Math.log1p(maxCellOcc);
             return Math.max(6000, norm * 145000);
           },
           updateTriggers: {
-            getFillColor: [darkspotOn, safeMaxObs],
-            getElevation: [extruded, darkspotOn, safeMaxObs],
-            getLineColor: [selectedCell?.h3_index, darkspotOn],
+            getFillColor: [h3Metric, maxCellOcc],
+            getElevation: [extruded, h3Metric, maxCellOcc],
+            getLineColor: [selectedCell?.h3_index, h3Metric, basemap],
             getLineWidth: [selectedCell?.h3_index],
           },
           onHover: (info: PickingInfo<H3Cell>) => {
             if (info.object) {
-              setHover({
-                kind: 'h3',
-                x: info.x,
-                y: info.y,
-                cell: info.object,
-              });
+              setHover({ kind: 'h3', x: info.x, y: info.y, cell: info.object });
             } else {
               setHover((prev) => (prev?.kind === 'h3' ? null : prev));
             }
           },
           onClick: (info: PickingInfo<H3Cell>) => {
             if (info.object) {
-              selectCell(info.object);
-              flyTo(info.object.center_lat, info.object.center_lon, 6.8);
+              onSelectCell(info.object);
             }
           },
         }),
       );
+
+      // 1b. Critical sampling-gap pulse rings (only when gap metric active)
+      if (h3Metric === 'gap' && criticalCells.length > 0) {
+        const baseRadius = PULSE_BASE_RADIUS_M[h3Resolution] ?? 18000;
+        const eased = 1 - Math.pow(1 - pulsePhase, 2);
+        const pulseRadius = baseRadius * (1 + eased * 1.1);
+        const pulseAlpha = Math.max(0, Math.round(185 * (1 - pulsePhase)));
+
+        activeLayers.push(
+          new ScatterplotLayer<H3Cell>({
+            id: 'h3-critical-gap-pulse',
+            data: criticalCells,
+            filled: false,
+            stroked: true,
+            pickable: false,
+            radiusUnits: 'meters',
+            lineWidthUnits: 'pixels',
+            lineWidthMinPixels: 1.5,
+            getPosition: (d) => [d.center_lon, d.center_lat],
+            getRadius: () => pulseRadius,
+            getLineWidth: () => 2.2 - pulsePhase * 0.7,
+            getLineColor: (d) =>
+              d.gap_score >= 0.82
+                ? [225, 29, 72, pulseAlpha]
+                : [245, 158, 11, pulseAlpha],
+            updateTriggers: {
+              getRadius: [pulseRadius],
+              getLineWidth: [pulsePhase],
+              getLineColor: [pulseAlpha],
+            },
+          }),
+        );
+      }
     }
 
-    // 2b. Dark-Spot Critical Radar Pulse Rings (active only in Dark-Spot mode)
-    if (darkspotOn && layers.h3 && criticalCells.length > 0) {
-      const baseRadius = PULSE_BASE_RADIUS_M[h3Resolution] ?? 18000;
-      const eased = 1 - Math.pow(1 - pulsePhase, 2);
-      const pulseRadius = baseRadius * (1 + eased * 1.1);
-      const pulseAlpha = Math.max(0, Math.round(185 * (1 - pulsePhase)));
-
-      activeLayers.push(
-        new ScatterplotLayer<H3Cell>({
-          id: 'darkspot-critical-pulse',
-          data: criticalCells,
-          filled: false,
-          stroked: true,
-          pickable: false,
-          radiusUnits: 'meters',
-          lineWidthUnits: 'pixels',
-          lineWidthMinPixels: 1.5,
-          getPosition: (d) => [d.center_lon, d.center_lat],
-          getRadius: () => pulseRadius,
-          getLineWidth: () => 2.2 - pulsePhase * 0.7,
-          getLineColor: (d) =>
-            d.darkspot_score >= 0.82
-              ? [225, 29, 72, pulseAlpha]
-              : [245, 158, 11, pulseAlpha],
-          updateTriggers: {
-            getRadius: [pulseRadius],
-            getLineWidth: [pulsePhase],
-            getLineColor: [pulseAlpha],
-          },
-        }),
-      );
-    }
-
-    // 3. Biogeography Lines (Wallace / Weber / Lydekker)
+    // 2. Biogeography Lines (Wallace / Weber / Lydekker)
     if (lineFeatures.length > 0) {
       activeLayers.push(
         new GeoJsonLayer({
           id: 'biogeography-lines',
-          data: {
-            type: 'FeatureCollection',
-            features: lineFeatures,
-          },
+          data: { type: 'FeatureCollection', features: lineFeatures },
           stroked: true,
           filled: false,
           pickable: true,
@@ -697,7 +627,9 @@ export default function BioMapCanvas({
                 x: info.x,
                 y: info.y,
                 name: String(p.name ?? 'Garis Biogeografi'),
-                subtitle: String(p.description ?? p.year ?? 'Batas Faunal Nusantara'),
+                subtitle: String(
+                  p.description ?? p.year ?? 'Batas Faunal Nusantara',
+                ),
               });
             } else {
               setHover((prev) => (prev?.kind === 'bio' ? null : prev));
@@ -707,89 +639,103 @@ export default function BioMapCanvas({
       );
     }
 
-    // 4. Selected Taxon Occurrence Points
-    if (layers.occurrences && occurrencePoints.length > 0) {
+    // 3. Real GBIF Occurrence Points
+    if (layers.occurrences && occurrences.length > 0) {
       activeLayers.push(
         new ScatterplotLayer<OccurrencePoint>({
-          id: 'taxon-occurrences',
-          data: occurrencePoints,
+          id: 'gbif-occurrences',
+          data: occurrences,
           pickable: true,
           stroked: true,
           filled: true,
           radiusUnits: 'pixels',
           radiusMinPixels: 4.5,
-          radiusMaxPixels: 9,
-          lineWidthMinPixels: 1.5,
+          radiusMaxPixels: 10,
+          lineWidthUnits: 'pixels',
           getPosition: (d) => [d.lon, d.lat],
-          getRadius: 5.5,
-          getFillColor: [4, 120, 87, 235],
-          getLineColor: [255, 255, 255, 245],
+          getRadius: (d) =>
+            selectedOccurrence?.gbif_id === d.gbif_id ? 8.5 : 5,
+          getFillColor: (d) => {
+            const color = BIOREGION_COLOR[d.bioregion] ?? '#047857';
+            return hexToRgba(color, selectedOccurrence?.gbif_id === d.gbif_id ? 255 : 220);
+          },
+          getLineColor: (d) =>
+            selectedOccurrence?.gbif_id === d.gbif_id
+              ? [11, 18, 32, 255]
+              : [255, 255, 255, 235],
+          getLineWidth: (d) =>
+            selectedOccurrence?.gbif_id === d.gbif_id ? 2.5 : 1.25,
+          updateTriggers: {
+            getRadius: [selectedOccurrence?.gbif_id],
+            getFillColor: [selectedOccurrence?.gbif_id],
+            getLineColor: [selectedOccurrence?.gbif_id],
+            getLineWidth: [selectedOccurrence?.gbif_id],
+          },
           onHover: (info: PickingInfo<OccurrencePoint>) => {
             if (info.object) {
               setHover({
                 kind: 'occurrence',
                 x: info.x,
                 y: info.y,
-                point: info.object,
+                occ: info.object,
               });
             } else {
               setHover((prev) => (prev?.kind === 'occurrence' ? null : prev));
+            }
+          },
+          onClick: (info: PickingInfo<OccurrencePoint>) => {
+            if (info.object) {
+              onSelectOccurrence(info.object);
             }
           },
         }),
       );
     }
 
-    // 5. eDNA Stations Scatterplot (sized by total_reads, colored by Shannon H')
-    if (ednaResult && ednaResult.stations.length > 0) {
-      const maxReads = Math.max(
-        ...ednaResult.stations.map((s) => s.total_reads),
-        1,
-      );
-      const maxH = Math.max(
-        ...ednaResult.stations.map((s) => s.shannon_h),
-        2.5,
-      );
+    // 4. Genomic Sequencing Labs Layer (BRIN & ASEAN)
+    if (layers.labs && labs.length > 0) {
       activeLayers.push(
-        new ScatterplotLayer<EdnaStation>({
-          id: 'edna-stations',
-          data: ednaResult.stations,
+        new ScatterplotLayer<GenomicLab>({
+          id: 'genomic-lab-pins',
+          data: labs,
           pickable: true,
           stroked: true,
           filled: true,
           radiusUnits: 'pixels',
           radiusMinPixels: 7,
-          radiusMaxPixels: 22,
+          radiusMaxPixels: 14,
           lineWidthUnits: 'pixels',
           getPosition: (d) => [d.lon, d.lat],
-          getRadius: (d) => 7 + Math.sqrt(d.total_reads / maxReads) * 14,
+          getRadius: (d) =>
+            selectedLab?.slug === d.slug
+              ? 12
+              : isTrue(d.is_featured)
+                ? 10.5
+                : 8,
           getFillColor: (d) =>
-            interpolateColor(SHANNON_RAMP, d.shannon_h / maxH),
+            isTrue(d.is_featured)
+              ? [16, 185, 129, 250]
+              : [11, 18, 32, 240],
           getLineColor: (d) =>
-            d.station_id === selectedStationId
-              ? [225, 29, 72, 255]
+            selectedLab?.slug === d.slug
+              ? [245, 158, 11, 255]
               : [255, 255, 255, 250],
-          getLineWidth: (d) => (d.station_id === selectedStationId ? 3 : 2),
+          getLineWidth: (d) => (selectedLab?.slug === d.slug ? 3 : 2),
           updateTriggers: {
-            getLineColor: [selectedStationId],
-            getLineWidth: [selectedStationId],
+            getRadius: [selectedLab?.slug],
+            getLineColor: [selectedLab?.slug],
+            getLineWidth: [selectedLab?.slug],
           },
-          onHover: (info: PickingInfo<EdnaStation>) => {
+          onHover: (info: PickingInfo<GenomicLab>) => {
             if (info.object) {
-              setHover({
-                kind: 'edna',
-                x: info.x,
-                y: info.y,
-                station: info.object,
-              });
+              setHover({ kind: 'lab', x: info.x, y: info.y, lab: info.object });
             } else {
-              setHover((prev) => (prev?.kind === 'edna' ? null : prev));
+              setHover((prev) => (prev?.kind === 'lab' ? null : prev));
             }
           },
-          onClick: (info: PickingInfo<EdnaStation>) => {
+          onClick: (info: PickingInfo<GenomicLab>) => {
             if (info.object) {
-              selectStation(info.object.station_id);
-              flyTo(info.object.lat, info.object.lon, 11.5);
+              onSelectLab(info.object);
             }
           },
         }),
@@ -800,21 +746,21 @@ export default function BioMapCanvas({
   }, [
     cells,
     criticalCells,
-    maxObservations,
-    darkspotOn,
+    occurrences,
+    labs,
+    layers,
+    h3Metric,
     h3Resolution,
     pulsePhase,
     extruded,
-    layers,
-    realmFeatures,
+    basemap,
     lineFeatures,
-    occurrencePoints,
-    ednaResult,
     selectedCell,
-    selectedStationId,
-    selectCell,
-    selectStation,
-    flyTo,
+    selectedOccurrence,
+    selectedLab,
+    onSelectCell,
+    onSelectOccurrence,
+    onSelectLab,
   ]);
 
   const handleResetView = () => {
@@ -829,127 +775,156 @@ export default function BioMapCanvas({
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#EAF3EF]">
+    <div
+      className={`relative h-full w-full overflow-hidden ${
+        basemap === 'dark' ? 'bg-[#0B1220]' : 'bg-[#EAF3EF]'
+      }`}
+    >
       <div ref={containerRef} className="h-full w-full" />
 
       {/* Top-right Map Controls */}
       <div
         className={`pointer-events-auto absolute top-3 z-20 flex flex-col items-end gap-2 transition-all duration-200 ${
-          inspectorOpen ? 'right-3 lg:right-[372px]' : 'right-3'
+          inspectorOpen ? 'right-3 lg:right-[376px]' : 'right-3'
         }`}
       >
-        <div className="flex items-center gap-1.5 rounded-md border border-[rgba(4,36,25,0.16)] bg-white/95 p-1 shadow-sm backdrop-blur-sm">
+        <div className="flex items-center gap-1 rounded-md border border-forest/[0.16] bg-white/95 p-1 shadow-sm backdrop-blur-sm">
           <button
             type="button"
-            onClick={() => setExtruded(!extruded)}
-            title="Beralih tampilan 2D / 3D H3"
-            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 font-mono text-[11px] font-medium transition-colors ${
+            onClick={onToggleBasemap}
+            title={t('Ubah gaya peta terang / gelap', 'Toggle light / dark basemap')}
+            className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-semibold text-forest/80 transition-colors hover:bg-canvas hover:text-forest"
+          >
+            {basemap === 'dark' ? (
+              <Sun className="h-3.5 w-3.5 text-amber-500" />
+            ) : (
+              <Moon className="h-3.5 w-3.5 text-forest/70" />
+            )}
+          </button>
+
+          <div className="h-4 w-px bg-forest/[0.14]" />
+
+          <button
+            type="button"
+            onClick={onToggleExtruded}
+            title={t('Beralih tampilan H3 2D / 3D', 'Toggle H3 2D / 3D view')}
+            className={`inline-flex items-center gap-1 rounded px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
               extruded
-                ? 'bg-[#042419] text-[#34D399]'
-                : 'text-[#042419] hover:bg-[#F6FAF8]'
+                ? 'bg-forest text-jade'
+                : 'text-forest hover:bg-canvas'
             }`}
           >
             <Box className="h-3.5 w-3.5" />
             {extruded ? '3D' : '2D'}
           </button>
 
-          <div className="h-4 w-px bg-[rgba(4,36,25,0.14)]" />
+          <div className="h-4 w-px bg-forest/[0.14]" />
 
           <button
             type="button"
             onClick={() => setLayerMenuOpen((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors ${
               layerMenuOpen
-                ? 'bg-[#047857] text-white'
-                : 'text-[#042419] hover:bg-[#F6FAF8]'
+                ? 'bg-brand text-white'
+                : 'text-forest hover:bg-canvas'
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            Lapisan
+            {t('Lapisan', 'Layers')}
           </button>
 
-          <div className="h-4 w-px bg-[rgba(4,36,25,0.14)]" />
+          <div className="h-4 w-px bg-forest/[0.14]" />
 
           <button
             type="button"
             onClick={handleResetView}
-            title="Atur ulang kamera ke Nusantara"
-            className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-[#042419]/80 transition-colors hover:bg-[#F6FAF8] hover:text-[#042419]"
+            title={t('Atur ulang kamera ke Nusantara', 'Reset view to Indonesia')}
+            className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-xs font-medium text-forest/80 transition-colors hover:bg-canvas hover:text-forest"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Nusantara</span>
           </button>
         </div>
 
-        {/* Collapsible Layer Toggles Popover */}
+        {/* Quick Layer Popover */}
         {layerMenuOpen && (
-          <div className="w-60 rounded-md border border-[rgba(4,36,25,0.16)] bg-white/95 p-3 shadow-md backdrop-blur-sm">
-            <div className="mb-2 flex items-center justify-between border-b border-[rgba(4,36,25,0.1)] pb-1.5">
-              <span className="eyebrow text-[10px] text-[#042419]/70">
-                Lapisan Geospasial
+          <div className="w-64 rounded-md border border-forest/[0.16] bg-white/95 p-3 shadow-md backdrop-blur-sm">
+            <div className="mb-2 flex items-center justify-between border-b border-forest/[0.1] pb-1.5">
+              <span className="eyebrow !text-[10px] text-forest/70">
+                {t('Lapisan Peta', 'Map Layers')}
               </span>
-              <Compass className="h-3.5 w-3.5 text-[#047857]" />
+              <Compass className="h-3.5 w-3.5 text-brand" />
             </div>
-
             <div className="space-y-1.5 text-xs">
-              <LayerToggleRow
-                label="Grid Heksagonal H3"
-                checked={layers.h3}
-                swatch={darkspotOn ? '#EA580C' : '#047857'}
-                onToggle={() => toggleLayer('h3')}
-              />
-              <LayerToggleRow
-                label="Titik Observasi Takson"
+              <LayerToggle
+                label={t('Titik GBIF Riil', 'Real GBIF Occurrences')}
                 checked={layers.occurrences}
-                swatch="#10B981"
-                onToggle={() => toggleLayer('occurrences')}
+                swatch="#047857"
+                onToggle={() => onToggleLayer('occurrences')}
               />
-              <div className="my-1.5 border-t border-[rgba(4,36,25,0.08)]" />
-              <LayerToggleRow
-                label="Garis Wallace (1859)"
+              <LayerToggle
+                label={t('Grid H3 Kepadatan & Celah', 'H3 Density & Sampling Gap')}
+                checked={layers.h3}
+                swatch={h3Metric === 'gap' ? '#EA580C' : '#10B981'}
+                onToggle={() => onToggleLayer('h3')}
+              />
+              <LayerToggle
+                label={t('Pin Lab Genom (BRIN & ASEAN)', 'Genomic Labs (BRIN & ASEAN)')}
+                checked={layers.labs}
+                swatch="#0B1220"
+                onToggle={() => onToggleLayer('labs')}
+              />
+              <div className="my-1.5 border-t border-forest/[0.08]" />
+              <LayerToggle
+                label={t('Garis Wallace', 'Wallace Line')}
                 checked={layers.wallace}
                 swatch="#E11D48"
-                onToggle={() => toggleLayer('wallace')}
+                onToggle={() => onToggleLayer('wallace')}
               />
-              <LayerToggleRow
-                label="Garis Weber (1902)"
+              <LayerToggle
+                label={t('Garis Weber', 'Weber Line')}
                 checked={layers.weber}
                 swatch="#D97706"
                 dashed
-                onToggle={() => toggleLayer('weber')}
+                onToggle={() => onToggleLayer('weber')}
               />
-              <LayerToggleRow
-                label="Garis Lydekker (1896)"
+              <LayerToggle
+                label={t('Garis Lydekker', 'Lydekker Line')}
                 checked={layers.lydekker}
                 swatch="#0D9488"
                 dashed
-                onToggle={() => toggleLayer('lydekker')}
-              />
-              <LayerToggleRow
-                label="Zona Sunda · Wallacea · Sahul"
-                checked={layers.realms}
-                swatch="#6EE7B7"
-                onToggle={() => toggleLayer('realms')}
+                onToggle={() => onToggleLayer('lydekker')}
               />
             </div>
           </div>
         )}
       </div>
 
-      {/* Subtle Loading Pill */}
+      {/* Loading Status Pill */}
       {(loading || !mapReady) && (
-        <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full border border-[rgba(4,36,25,0.16)] bg-[#042419]/92 px-3 py-1 font-mono text-[11px] text-[#34D399] shadow-sm">
-          {mapReady ? 'Memuat lapisan spasial H3…' : 'Menyiapkan kanvas peta…'}
+        <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full border border-forest/[0.16] bg-forest/92 px-3 py-1 font-mono text-[11px] text-jade shadow-sm">
+          {mapReady
+            ? t('Memuat data spasial GBIF…', 'Loading GBIF spatial layers…')
+            : t('Menyiapkan kanvas peta…', 'Preparing map canvas…')}
         </div>
       )}
 
       {/* Floating Hover Tooltip */}
       {hover && (
         <div
-          className="pointer-events-none absolute z-30 w-64 rounded-md border border-[rgba(52,211,153,0.3)] bg-[#042419]/96 p-2.5 text-white shadow-lg backdrop-blur-sm"
+          className="pointer-events-none absolute z-30 w-64 rounded-md border border-jade/30 bg-forest/96 p-2.5 text-white shadow-lg backdrop-blur-sm"
           style={{
-            left: Math.min(hover.x + 14, (containerRef.current?.clientWidth ?? 800) - 274),
-            top: Math.max(12, Math.min(hover.y + 14, (containerRef.current?.clientHeight ?? 600) - 180)),
+            left: Math.min(
+              hover.x + 14,
+              (containerRef.current?.clientWidth ?? 800) - 274,
+            ),
+            top: Math.max(
+              12,
+              Math.min(
+                hover.y + 14,
+                (containerRef.current?.clientHeight ?? 600) - 180,
+              ),
+            ),
           }}
         >
           {hover.kind === 'h3' && (
@@ -957,126 +932,93 @@ export default function BioMapCanvas({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="text-xs font-semibold text-white">
-                    {hover.cell.region_label}
+                    {hover.cell.bioregion}
                   </div>
-                  <div className="font-mono text-[10px] text-[#34D399]">
-                    H3 · {hover.cell.h3_index}
+                  <div className="font-mono text-[10px] text-jade">
+                    H3 R{hover.cell.resolution ?? h3Resolution} · {hover.cell.h3_index}
                   </div>
                 </div>
                 <span
-                  className="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium"
+                  className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold"
                   style={{
-                    backgroundColor: `${TIER_STYLE[hover.cell.priority_tier]?.color ?? '#10B981'}26`,
-                    color: TIER_STYLE[hover.cell.priority_tier]?.color ?? '#34D399',
+                    backgroundColor: `${GAP_STYLE[hover.cell.gap_tier]?.color ?? '#10B981'}2A`,
+                    color: GAP_STYLE[hover.cell.gap_tier]?.color ?? '#34D399',
                   }}
                 >
-                  {TIER_STYLE[hover.cell.priority_tier]?.label ?? hover.cell.priority_tier}
+                  {lang === 'en'
+                    ? GAP_STYLE[hover.cell.gap_tier]?.enLabel
+                    : GAP_STYLE[hover.cell.gap_tier]?.idLabel}
                 </span>
               </div>
-
               <div className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-white/12 pt-1.5 font-mono text-[10px]">
                 <div className="flex justify-between">
-                  <span className="text-white/60">Nᵢ</span>
-                  <span>{fmtInt(hover.cell.observation_count)}</span>
+                  <span className="text-white/60">GBIF</span>
+                  <span>{fmtInt(hover.cell.occurrence_count, lang)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-white/60">Richness</span>
-                  <span>{fmtInt(hover.cell.species_richness)}</span>
+                  <span className="text-white/60">{t('Spesies', 'Species')}</span>
+                  <span>{fmtInt(hover.cell.species_count, lang)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-white/60">Elevasi</span>
-                  <span>{fmtInt(hover.cell.mean_elevation_m)} m</span>
+                  <span className="text-white/60">Barcode</span>
+                  <span>{fmtInt(hover.cell.barcode_species_count, lang)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-white/60">Zona</span>
-                  <span>{hover.cell.realm}</span>
-                </div>
-                <div className="col-span-2 flex justify-between border-t border-white/10 pt-1">
-                  <span className="text-white/60">Skor Dark-Spot (Dᵢ)</span>
-                  <span className="font-semibold text-[#F59E0B]">
-                    {fmtFixed(hover.cell.darkspot_score, 3)}
+                  <span className="text-white/60">{t('Celah', 'Gap')}</span>
+                  <span className="font-semibold text-amber-300">
+                    {fmtFixed(hover.cell.gap_score, 3, lang)}
                   </span>
                 </div>
               </div>
-              {(hover.cell.is_synthetic || hover.cell.observation_count === 0) && (
-                <div className="rounded bg-[#F59E0B]/20 px-1.5 py-0.5 font-mono text-[9.5px] text-[#FEF3C7]">
-                  Sel perbatasan sintetis (N=0 · kalibrasi)
-                </div>
-              )}
-              {hover.cell.top_species && (
-                <div className="truncate text-[10px] text-white/75">
-                  Dominan: <span className="italic text-[#34D399]">{hover.cell.top_species}</span>
-                </div>
-              )}
             </div>
           )}
 
           {hover.kind === 'occurrence' && (
             <div className="space-y-1">
-              <div className="text-xs font-semibold italic text-[#34D399]">
-                {hover.point.scientific_name}
+              <div className="text-xs font-semibold italic text-jade">
+                {hover.occ.scientific_name}
               </div>
-              {hover.point.vernacular_name && (
-                <div className="text-[11px] text-white/80">
-                  {hover.point.vernacular_name}
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-1 border-t border-white/12 pt-1.5 font-mono text-[10px] text-white/80">
-                <span>
-                  {hover.point.province ?? hover.point.island ?? 'Indonesia'}
+              <div className="text-[11px] text-white/80">
+                {hover.occ.common_name_id}
+              </div>
+              <div className="grid grid-cols-2 gap-1 border-t border-white/12 pt-1.5 font-mono text-[10px] text-white/75">
+                <span className="truncate">
+                  {hover.occ.state_province ?? hover.occ.bioregion}
                 </span>
                 <span className="text-right">
-                  {hover.point.elevation_m !== undefined
-                    ? `${fmtInt(hover.point.elevation_m)} mdpl`
-                    : '—'}
+                  {hover.occ.event_date?.slice(0, 10) ?? '—'}
                 </span>
-                <span>{hover.point.year ? `Tahun ${hover.point.year}` : ''}</span>
-                <span className="text-right text-white/60">
-                  {hover.point.lat.toFixed(2)}, {hover.point.lon.toFixed(2)}
+                <span className="col-span-2 text-jade/90">
+                  GBIF #{hover.occ.gbif_id} · {t('Klik untuk detail', 'Click for details')}
                 </span>
               </div>
             </div>
           )}
 
-          {hover.kind === 'edna' && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] text-[#34D399]">
-                  {hover.station.station_id}
+          {hover.kind === 'lab' && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] text-jade">
+                  {hover.lab.region} · {hover.lab.city}
                 </span>
-                <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/85">
-                  {hover.station.habitat}
-                </span>
-              </div>
-              <div className="text-xs font-semibold">{hover.station.station_name}</div>
-              <div className="grid grid-cols-2 gap-1 border-t border-white/12 pt-1.5 font-mono text-[10px]">
-                <div className="flex justify-between">
-                  <span className="text-white/60">H&apos;</span>
-                  <span className="text-[#34D399]">
-                    {fmtFixed(hover.station.shannon_h, 2)}
+                {isTrue(hover.lab.is_featured) && (
+                  <span className="rounded bg-brand px-1.5 py-0.5 font-mono text-[9px] text-white">
+                    ELSA BRIN
                   </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-white/60">Reads</span>
-                  <span>{fmtInt(hover.station.total_reads)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-white/60">1-D</span>
-                  <span>{fmtFixed(hover.station.simpson_1_d, 2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-white/60">Richness</span>
-                  <span>{hover.station.richness}</span>
-                </div>
+                )}
+              </div>
+              <div className="text-xs font-semibold text-white">
+                {hover.lab.short_name}
+              </div>
+              <div className="text-[10.5px] text-white/75">
+                {hover.lab.platforms.slice(0, 3).join(' · ')}
               </div>
             </div>
           )}
 
           {hover.kind === 'bio' && (
             <div className="space-y-1">
-              <div className="text-xs font-semibold text-[#34D399]">
-                {hover.name}
-              </div>
+              <div className="text-xs font-semibold text-jade">{hover.name}</div>
               <div className="text-[11px] leading-snug text-white/80">
                 {hover.subtitle}
               </div>
@@ -1084,31 +1026,11 @@ export default function BioMapCanvas({
           )}
         </div>
       )}
-
-      {/* Subtle Realm Watermark Badges */}
-      {selectedCell && (
-        <div className="pointer-events-auto absolute left-3 top-3 z-20 hidden items-center gap-2 rounded-md border border-[rgba(4,36,25,0.16)] bg-white/95 px-2.5 py-1.5 text-xs shadow-sm backdrop-blur-sm sm:flex">
-          <span className="font-mono text-[10px] font-medium text-[#047857]">
-            {selectedCell.h3_index}
-          </span>
-          <span className="text-[#042419]/30">·</span>
-          <span className="font-medium text-[#042419]">
-            {selectedCell.region_label} ({REALM_LABEL[selectedCell.realm]})
-          </span>
-          <button
-            type="button"
-            onClick={() => selectCell(null)}
-            className="ml-1 rounded px-1 text-[10px] text-[#042419]/50 hover:bg-[#F6FAF8] hover:text-[#042419]"
-          >
-            ✕
-          </button>
-        </div>
-      )}
     </div>
   );
 }
 
-function LayerToggleRow({
+function LayerToggle({
   label,
   checked,
   swatch,
@@ -1122,8 +1044,8 @@ function LayerToggleRow({
   onToggle: () => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-2 rounded px-1 py-1 hover:bg-[#F6FAF8]">
-      <span className="flex items-center gap-2 text-[#042419]/85">
+    <label className="flex cursor-pointer items-center justify-between gap-2 rounded px-1 py-1 hover:bg-canvas">
+      <span className="flex items-center gap-2 text-forest/85">
         {dashed ? (
           <span
             className="inline-block w-3.5 border-t-2 border-dashed"
@@ -1141,7 +1063,7 @@ function LayerToggleRow({
         type="checkbox"
         checked={checked}
         onChange={onToggle}
-        className="h-3.5 w-3.5 accent-[#047857]"
+        className="h-3.5 w-3.5 accent-brand"
       />
     </label>
   );
