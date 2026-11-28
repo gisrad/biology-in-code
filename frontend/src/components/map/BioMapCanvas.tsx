@@ -13,6 +13,7 @@ import type {
   EdnaStation,
   GeoJsonFeatureCollection,
   H3Cell,
+  H3Resolution,
 } from '@/lib/types';
 import { useBioStore } from '@/store/useBioStore';
 import { fmtFixed, fmtInt, REALM_LABEL, TIER_STYLE } from '@/lib/format';
@@ -113,6 +114,15 @@ function interpolateColor(
     Math.round(a[3] + (b[3] - a[3]) * local),
   ];
 }
+
+const PULSE_BASE_RADIUS_M: Record<H3Resolution, number> = {
+  4: 18000,
+  5: 7500,
+  6: 3000,
+};
+
+const PULSE_PERIOD_MS = 2600;
+const PULSE_FRAME_INTERVAL_MS = 1000 / 24;
 
 // Biodiversity Richness/Density emerald ramp: #D1FAE5 -> #10B981 -> #047857 -> #042419
 const EMERALD_RAMP: Array<[number, number, number, number]> = [
@@ -225,8 +235,10 @@ export default function BioMapCanvas({
   const [hover, setHover] = useState<HoverPayload | null>(null);
   const [layerMenuOpen, setLayerMenuOpen] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [pulsePhase, setPulsePhase] = useState(0);
 
   const darkspotOn = useBioStore((s) => s.darkspotOn);
+  const h3Resolution = useBioStore((s) => s.h3Resolution);
   const extruded = useBioStore((s) => s.extruded);
   const layers = useBioStore((s) => s.layers);
   const ednaResult = useBioStore((s) => s.ednaResult);
@@ -240,6 +252,87 @@ export default function BioMapCanvas({
   const selectCell = useBioStore((s) => s.selectCell);
   const selectStation = useBioStore((s) => s.selectStation);
   const flyTo = useBioStore((s) => s.flyTo);
+
+  // Data-driven critical dark-spot cells for radar pulse overlay
+  const criticalCells = useMemo(
+    () => cells.filter((c) => c.priority_tier === 'Critical'),
+    [cells],
+  );
+
+  // Throttled ~24 FPS cyclic pulse (0 -> 1, ~2.6s period) for Critical Dark-Spot cells
+  useEffect(() => {
+    const active = darkspotOn && layers.h3 && criticalCells.length > 0;
+    if (!active || typeof window === 'undefined') {
+      setPulsePhase(0);
+      return;
+    }
+
+    const reducedMotionQuery = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    );
+    if (reducedMotionQuery.matches) {
+      setPulsePhase(0.2);
+      return;
+    }
+
+    let rafId: number | null = null;
+    let startTime = performance.now();
+    let lastEmit = 0;
+
+    const tick = (now: number) => {
+      if (document.hidden || reducedMotionQuery.matches) {
+        rafId = null;
+        return;
+      }
+      if (now - lastEmit >= PULSE_FRAME_INTERVAL_MS) {
+        lastEmit = now;
+        const nextPhase = ((now - startTime) % PULSE_PERIOD_MS) / PULSE_PERIOD_MS;
+        setPulsePhase(nextPhase);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (rafId !== null || document.hidden || reducedMotionQuery.matches) return;
+      startTime = performance.now();
+      lastEmit = 0;
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    const handleMotionChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        stopLoop();
+        setPulsePhase(0.2);
+      } else {
+        startLoop();
+      }
+    };
+
+    startLoop();
+    document.addEventListener('visibilitychange', handleVisibility);
+    reducedMotionQuery.addEventListener('change', handleMotionChange);
+
+    return () => {
+      stopLoop();
+      document.removeEventListener('visibilitychange', handleVisibility);
+      reducedMotionQuery.removeEventListener('change', handleMotionChange);
+    };
+  }, [darkspotOn, layers.h3, criticalCells.length]);
 
   // Parse taxon occurrence GeoJSON points
   const occurrencePoints = useMemo<OccurrencePoint[]>(() => {
@@ -535,6 +628,39 @@ export default function BioMapCanvas({
       );
     }
 
+    // 2b. Dark-Spot Critical Radar Pulse Rings (active only in Dark-Spot mode)
+    if (darkspotOn && layers.h3 && criticalCells.length > 0) {
+      const baseRadius = PULSE_BASE_RADIUS_M[h3Resolution] ?? 18000;
+      const eased = 1 - Math.pow(1 - pulsePhase, 2);
+      const pulseRadius = baseRadius * (1 + eased * 1.1);
+      const pulseAlpha = Math.max(0, Math.round(185 * (1 - pulsePhase)));
+
+      activeLayers.push(
+        new ScatterplotLayer<H3Cell>({
+          id: 'darkspot-critical-pulse',
+          data: criticalCells,
+          filled: false,
+          stroked: true,
+          pickable: false,
+          radiusUnits: 'meters',
+          lineWidthUnits: 'pixels',
+          lineWidthMinPixels: 1.5,
+          getPosition: (d) => [d.center_lon, d.center_lat],
+          getRadius: () => pulseRadius,
+          getLineWidth: () => 2.2 - pulsePhase * 0.7,
+          getLineColor: (d) =>
+            d.darkspot_score >= 0.82
+              ? [225, 29, 72, pulseAlpha]
+              : [245, 158, 11, pulseAlpha],
+          updateTriggers: {
+            getRadius: [pulseRadius],
+            getLineWidth: [pulsePhase],
+            getLineColor: [pulseAlpha],
+          },
+        }),
+      );
+    }
+
     // 3. Biogeography Lines (Wallace / Weber / Lydekker)
     if (lineFeatures.length > 0) {
       activeLayers.push(
@@ -673,8 +799,11 @@ export default function BioMapCanvas({
     overlay.setProps({ layers: activeLayers });
   }, [
     cells,
+    criticalCells,
     maxObservations,
     darkspotOn,
+    h3Resolution,
+    pulsePhase,
     extruded,
     layers,
     realmFeatures,

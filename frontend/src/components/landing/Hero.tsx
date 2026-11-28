@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { Archipelago, DnaTrace } from "./ArchipelagoArt";
+import { DnaTrace } from "./ArchipelagoArt";
+import DnaArchipelagoMorph from "./DnaArchipelagoMorph";
 
 const STRIP = [
   ["SND", "Paparan Sunda"],
@@ -58,11 +59,7 @@ export default function Hero() {
 
           <div className="relative">
             <div className="rounded-[8px] border border-white/[0.14] bg-[#031c14]/80 p-3 backdrop-blur-sm sm:p-4">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="eyebrow !text-[10.5px] text-white/60">94°BT – 142°BT · 7°LU – 11°LS</span>
-                <span className="eyebrow !text-[10.5px] text-jade">Skematis</span>
-              </div>
-              <Archipelago className="h-auto w-full" />
+              <DnaArchipelagoMorph />
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
                 <Legend color="#34D399" label="Sunda" />
                 <Legend color="#5EEAD4" label="Wallacea" />
