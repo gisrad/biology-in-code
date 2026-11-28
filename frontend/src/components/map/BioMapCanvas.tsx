@@ -91,7 +91,7 @@ const NUSANTARA_BOUNDS: [[number, number], [number, number]] = [
 
 function getFitPadding() {
   if (typeof window !== 'undefined' && window.innerWidth < 640) {
-    return { top: 44, bottom: 72, left: 14, right: 14 };
+    return { top: 56, bottom: 84, left: 10, right: 10 };
   }
   return { top: 44, bottom: 72, left: 24, right: 24 };
 }
@@ -333,7 +333,7 @@ export default function BioMapCanvas({
       style: POSITRON_STYLE,
       bounds: NUSANTARA_BOUNDS,
       fitBoundsOptions: { padding },
-      minZoom: 3.0,
+      minZoom: 1.8,
       maxZoom: 15,
       pitch: 0,
       bearing: 0,

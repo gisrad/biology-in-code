@@ -161,6 +161,17 @@ def test_taxon_search_and_sql_injection_safety(client: TestClient) -> None:
     assert data["total_taxa"] >= 1
     assert data["provenance"] == "curated_geoparquet"
     assert any(item["taxon_id"] == "shorea-leprosula" for item in data["items"])
+    for item in data["items"]:
+        assert item["accession_id"].startswith("PLH-")
+        assert item["bold_bin"].startswith("PLH-BOLD:")
+
+    # Full search: all 24 curated offline baseline taxa carry explicit PLH- / PLH-BOLD: prefixes
+    resp_all = client.get("/api/v1/taxon/search", params={"include_live_gbif": "false"})
+    assert resp_all.status_code == 200
+    all_items = resp_all.json()["items"]
+    assert len(all_items) == 24
+    assert all(item["accession_id"].startswith("PLH-") for item in all_items)
+    assert all(item["bold_bin"].startswith("PLH-BOLD:") for item in all_items)
 
     # Realm & IUCN filter
     resp_wallacea = client.get(
@@ -188,6 +199,8 @@ def test_taxon_detail_and_not_found(client: TestClient) -> None:
     data = resp.json()
     assert data["taxon"]["taxon_id"] == "shorea-leprosula"
     assert data["taxon"]["scientific_name"] == "Shorea leprosula"
+    assert data["taxon"]["accession_id"].startswith("PLH-")
+    assert data["taxon"]["bold_bin"].startswith("PLH-BOLD:")
     assert len(data["taxon"]["reference_sequence"]) >= 180
     assert data["occurrence_count"] > 0
     assert len(data["elevation_histogram"]) == 5
@@ -223,6 +236,8 @@ def test_sequence_match_valid_and_invalid_422(client: TestClient) -> None:
     assert len(data["matches"]) >= 1
     assert data["matches"][0]["taxon_id"] == "shorea-leprosula"
     assert data["matches"][0]["identity_pct"] >= 99.0
+    assert all(m["accession_id"].startswith("PLH-") for m in data["matches"])
+    assert all(m["bold_bin"].startswith("PLH-BOLD:") for m in data["matches"])
     assert data["top_taxon_geojson"]["type"] == "FeatureCollection"
     assert len(data["top_taxon_geojson"]["features"]) > 0
 

@@ -92,8 +92,8 @@ function Cta() {
   const pathname = usePathname();
   if (pathname.startsWith("/explorer")) {
     return (
-      <Link href="/metodologi" className="btn-outline hidden sm:inline-flex">
-        Metodologi
+      <Link href="/explorer?mode=coupling" className="btn-outline hidden sm:inline-flex">
+        Coupling API
       </Link>
     );
   }

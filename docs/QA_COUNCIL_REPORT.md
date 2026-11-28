@@ -110,3 +110,29 @@ Run 2026-11-28 07:48–07:53 against builders' fixes (#19–#22). Round-1 screen
 
 **PASS — 7/7 personas.** All round-1 blockers (F1–F4) and recommendations (F5–F10) are fixed and re-verified with evidence; three LOW nits remain (R2-1 to R2-3).
 </Content>
+
+---
+
+# Round 3 — Re-verification of residual nits (R2-1, R2-2, R2-3)
+
+Run 2026-11-28 08:34–08:40. Round-2 screenshots archived in `...\scratch\v2\`; round-3 captures are the current `01`, `02`, `03`, `07`, `11`, `12` PNGs (desktop + mobile) in the brain folder.
+
+| Item | Result | Evidence |
+|---|---|---|
+| pytest | **PASS** | 22 passed |
+| `tsc --noEmit` / `npm run build` | **PASS** | exit 0 / 0 |
+| R2-3 `PLH-` placeholders | **FIXED** | `/taxon/shorea-leprosula` → `PLH-OQ718204` / `PLH-BOLD:AAC4412`; `/taxon/search` all 24 taxa carry `PLH-` + `PLH-BOLD:`; `/sequence/match` matches carry the same; UI shows them in landing `SequencePreview`, inspector drawer, and FASTA cards ("Kode Placeholder: PLH-OQ718…") |
+| Data integrity unchanged | **PASS** | `total_observations` = 2400 at R4/R5/R6 (cells 198/509/1246); 102 synthetic R5 cells all N=0; 3 corrected taxa return 200 |
+| API / CORS / latency | **PASS** | 0 failed checks; warm medians 16–32 ms; CORS echo for `*.transbulent.id`, none for `evil.example.com` |
+| R2-1 mobile `fitBounds` | **FIXED** | 390×844: Sumatra's west edge (x≈12) through Papua's east edge (x≈378) fully inside viewport, all three lines visible; desktop still fits the whole archipelago |
+| R2-2 navbar CTA | **FIXED** | On `/explorer` the CTA reads "Coupling API"; no duplicate "Metodologi" |
+| Console / network | **PASS** | 0 errors (only software-GL "GPU stall" driver warnings); no favicon 404 |
+| Overflow | **PASS** | `scrollWidth ≤ innerWidth` on all 12 captures |
+| Cleanup | **DONE** | My temporary uvicorn (:8001), `next start` (:3000), headless Edge terminated; :3000/:8001/:9333 free. A coordinator-owned uvicorn on :8000 started before the data regeneration was serving stale (non-`PLH-`) data, so I verified against my own fresh instance on :8001 (frontend rebuilt against it with `BACKEND_INTERNAL_URL`), then rebuilt the default `.next` (backend :8000) afterwards |
+
+**Heads-up:** any uvicorn started before the `PLH-` regeneration (08:33) must be restarted — DuckDB/taxa data is loaded at startup.
+
+## Final verdict (Round 3)
+
+**PASS — 7/7 personas, zero open findings.** All round-1 blockers and round-2 residuals are closed and verified with evidence.
+</Content>
