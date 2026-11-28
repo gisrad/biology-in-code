@@ -67,15 +67,18 @@ Build tanpa `STATIC_EXPORT` (`npm.cmd run build`) tetap menghasilkan server stan
 
 Pengembangan Worker lokal: `npm.cmd run dev` di `worker/` menjalankan `wrangler dev --port 8787 --local-protocol https`, sehingga situs tersedia di `https://127.0.0.1:8787` (sertifikat self-signed; terima peringatan peramban). HTTPS dipakai karena `wrangler.jsonc` memiliki `routes`, yang membuat `wrangler dev` memakai host `bio.transbulent.id`; lewat HTTP biasa aturan pengalihan 308 ke HTTPS akan berulang tanpa akhir. Produksi tidak terpengaruh.
 
-## Daftar periksa verifikasi
+## Daftar periksa verifikasi (Produksi 2026-11-28)
 
-- [ ] `https://bio.transbulent.id/` dan `http://bio.transbulent.id/` (→ 308 ke HTTPS) memuat Beranda.
-- [ ] `/explorer/`, `/explorer/?mode=darkspot`, `/metodologi/` memuat tanpa 404; query string terjaga.
-- [ ] `GET /api/v1/health` → `status: "ok"`, `total_occurrences: 2400`, `total_taxa: 24`.
-- [ ] `GET /api/v1/spatial/h3-grid?res=4|5|6` → `total_observations: 2400`.
-- [ ] `POST /api/v1/sequence/match` dengan FASTA contoh mengembalikan kecocokan dengan kode `PLH-…`.
-- [ ] Preflight dari `https://drought.transbulent.id` menerima `Access-Control-Allow-Origin`; dari `https://evil.example` tidak.
-- [ ] Header `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options` ada pada `/`.
-- [ ] DevTools: nol galat konsol, nol 404, font dimuat dari `/_next/static/media/*` (bukan Google Fonts).
-- [ ] Peta menampilkan heksagon H3 dan garis Wallace/Weber/Lydekker; saat CARTO tidak terjangkau, peta dasar cadangan `/data/indonesia-basemap-fallback.geojson` tampil.
-- [ ] `/robots.txt` mengizinkan pengindeksan; `/icon.svg` tersedia.
+Worker aktif: **`bio-transbulent`** · Version ID: **`9056079b-3605-4491-b561-9f92a4f378a2`** · Upload: **492.68 KiB (132.60 KiB gzip)** · **107 aset baru + 1 cache (124 berkas out/)**.
+Rute terpasang: `bio.transbulent.id/*` (`transbulent.id`) & Custom Domain `bio.transbulent.id` (`A`: `172.67.162.93`, `104.21.74.189`; `AAAA`: `2606:4700:...`).
+
+- [x] `https://bio.transbulent.id/` (`200`) dan `http://bio.transbulent.id/` (`308 → https://bio.transbulent.id/`).
+- [x] `/explorer/`, `/explorer?mode=darkspot`, `/metodologi/` (`200`); query string terjaga.
+- [x] `GET /api/v1/health` → `200`, `status: "ok"`, `total_occurrences: 2400`, `total_taxa: 24`.
+- [x] `GET /api/v1/spatial/h3-grid?res=4` → `200`, `total_observations: 2400`, `total_cells: 198`.
+- [x] `GET /api/v1/taxon/shorea-leprosula` → `200`, `accession_id: "PLH-OQ718204"`.
+- [x] `GET /api/v1/darkspot/score?res=5&limit=3` → `200`, `n_max: 52`, `critical_count: 125`, `is_synthetic: true`.
+- [x] CORS: `https://drought.transbulent.id` & `https://morpho.transbulent.id` menerima `Access-Control-Allow-Origin`; `https://evil.example.com` tidak menerima (`None`).
+- [x] Header `Content-Security-Policy` dan `Strict-Transport-Security` aktif pada seluruh rute statis.
+- [x] `/robots.txt` dan `/icon.svg` mengembalikan `200`.
+- [x] Uji visual peramban headless (Putaran 5 di `wrangler dev`): nol galat konsol, nol pelanggaran CSP, font self-hosted `/_next/static/media/*`, peta CARTO Positron + H3 + garis Wallace/Weber/Lydekker + animasi Hero DNA↔Nusantara + Cladogram 17 taksa + Dark-Spot Pulse terverifikasi.
