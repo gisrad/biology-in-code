@@ -66,7 +66,7 @@ const BASE_COLOR: Record<string, string> = {
 const ELSA_URL = 'https://elsa.brin.go.id';
 const BRIN_NEWS_URL =
   'https://brin.go.id/news/119138/lab-sekuensing-brin-dukung-riset-berbasis-data-genom';
-const PLANTNET_MALESIA_URL = 'https://identify.plantnet.org/id/k-malesia';
+const PLANTNET_FLORA_URL = 'https://identify.plantnet.org/id/k-world-flora/species';
 
 export function IdentifikasiStudio() {
   const { lang, t } = useI18n();
@@ -241,8 +241,8 @@ export function IdentifikasiStudio() {
           </p>
           <h1 className="text-[clamp(1.75rem,3.2vw,2.5rem)] font-bold leading-[1.08] text-forest">
             {t(
-              'Kunci Morfologi Flora Malesia & Pencocokan DNA',
-              'Flora Malesia Morphological Key & DNA Matching',
+              'Kunci Morfologi Flora Nusantara & Pencocokan DNA',
+              'Indonesian Flora Morphological Key & DNA Matching',
             )}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-forest/70">
@@ -289,7 +289,7 @@ export function IdentifikasiStudio() {
         </div>
       </div>
 
-      {/* === TAB 1: FLORA MALESIA & MORPHOLOGY KEY === */}
+      {/* === TAB 1: FLORA NUSANTARA & MORPHOLOGY KEY === */}
       {tab === 'flora' && (
         <div className="space-y-6">
           {/* Controls Bar + Local Photo Comparison */}
@@ -382,12 +382,12 @@ export function IdentifikasiStudio() {
                 </div>
 
                 <a
-                  href={PLANTNET_MALESIA_URL}
+                  href={PLANTNET_FLORA_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
                 >
-                  {t('Buka Pl@ntNet Flora Malesia', 'Open Pl@ntNet Flora Malesia')}
+                  {t('Buka Pl@ntNet Flora', 'Open Pl@ntNet Flora')}
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
@@ -552,7 +552,7 @@ export function IdentifikasiStudio() {
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
                     <a
-                      href={safeUrl(sp.plantnet_url) ?? PLANTNET_MALESIA_URL}
+                      href={safeUrl(sp.plantnet_url) ?? PLANTNET_FLORA_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-mono text-[10.5px] text-forest/65 hover:text-brand"

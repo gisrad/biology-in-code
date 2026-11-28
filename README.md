@@ -20,7 +20,7 @@ Rincian sumber, cap waktu, dan lisensi: [`docs/DATA_PROVENANCE.md`](docs/DATA_PR
 |---|---|---|
 | Spesies | `/spesies` | Katalog berfoto, filter, pencarian langsung GBIF, dosier spesies, FASTA, sitasi |
 | Peta | `/peta` | Titik GBIF, kepadatan H3 dan celah sampling, garis Wallace/Weber/Lydekker, pin lab |
-| Identifikasi | `/identifikasi` | Kunci morfologi flora Malesia dan pencocokan sekuens DNA |
+| Identifikasi | `/identifikasi` | Kunci morfologi flora Nusantara dan pencocokan sekuens DNA |
 | eDNA | `/edna` | Shannon, Simpson, Chao1, kelimpahan peringkat dari CSV |
 | Filogeni | `/filogeni` | Pohon taksonomi Kingdom hingga spesies |
 | Data RI | `/data-ri` | BRIN RIN, penerbit GBIF Indonesia, portal resmi K/L |

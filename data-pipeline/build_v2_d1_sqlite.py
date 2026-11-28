@@ -161,7 +161,7 @@ def main() -> None:
     seed_specs = [
         (WORKER_DIR / "seed_01_meta_sources_labs.sql", "Seed 01: Meta, Verified Data Sources, Genomic Labs", s1),
         (WORKER_DIR / "seed_02_brin_publishers.sql", "Seed 02: BRIN RIN Datasets & GBIF Indonesia Publishers", s2),
-        (WORKER_DIR / "seed_03_species.sql", "Seed 03: Real Verified Indonesian/Malesian Species & NCBI GenBank Barcodes", s3),
+        (WORKER_DIR / "seed_03_species.sql", "Seed 03: Real Verified Indonesian Species & NCBI GenBank Barcodes", s3),
         (WORKER_DIR / "seed_04_occurrences.sql", "Seed 04: Real Georeferenced GBIF Indonesia Occurrences", s4),
         (WORKER_DIR / "seed_05_h3.sql", "Seed 05: Real H3 R4 & R5 Spatial Cells (Zero Synthetic)", s5),
     ]

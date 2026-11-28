@@ -9,7 +9,7 @@ const SOURCES: Array<{ name: string; host: string; url: string; idDesc: string; 
   { name: "GBIF Indonesia", host: "gbif.org", url: "https://www.gbif.org/country/ID/summary", idDesc: "Catatan kehadiran spesies", enDesc: "Species occurrence records" },
   { name: "NCBI GenBank", host: "ncbi.nlm.nih.gov", url: "https://www.ncbi.nlm.nih.gov/genbank/", idDesc: "Barkode DNA", enDesc: "DNA barcodes" },
   { name: "iNaturalist", host: "inaturalist.org", url: "https://www.inaturalist.org", idDesc: "Foto lapangan berlisensi", enDesc: "Licensed field photos" },
-  { name: "Pl@ntNet Malesia", host: "identify.plantnet.org", url: "https://identify.plantnet.org/id/k-malesia", idDesc: "Kunci flora Malesia", enDesc: "Malesian flora key" },
+  { name: "Pl@ntNet", host: "identify.plantnet.org", url: "https://identify.plantnet.org/id/k-world-flora/species", idDesc: "Kunci flora Nusantara", enDesc: "Indonesian flora key" },
 ];
 
 export default function DataSourcesStrip() {

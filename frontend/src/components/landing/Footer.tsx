@@ -11,7 +11,7 @@ const SOURCES: Array<[string, string]> = [
   ["GBIF Indonesia", "https://www.gbif.org/country/ID/summary"],
   ["NCBI GenBank", "https://www.ncbi.nlm.nih.gov/genbank/"],
   ["iNaturalist", "https://www.inaturalist.org"],
-  ["Pl@ntNet Malesia", "https://identify.plantnet.org/id/k-malesia"],
+  ["Pl@ntNet", "https://identify.plantnet.org/id/k-world-flora/species"],
 ];
 
 export default function Footer() {

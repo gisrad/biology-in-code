@@ -1,4 +1,4 @@
-"""Ingest 100-120 real Indonesian/Malesian species from GBIF, iNaturalist/Wikimedia, and NCBI GenBank.
+"""Ingest 100-120 real Indonesian species from GBIF, iNaturalist/Wikimedia, and NCBI GenBank.
 
 Strict invariants:
   - 100% real GBIF Indonesia occurrences (country=ID, real gbif_id & occurrence_url).
@@ -46,7 +46,7 @@ TRUSTED_IMAGE_HOSTS = {
     "thumb.wikimedia.org",
 }
 
-# Curated candidate pool of 126 iconic Indonesian / Malesian species across Plantae & Animalia.
+# Curated candidate pool of 126 iconic Indonesian species across Plantae & Animalia.
 # Tuple: (scientific_name, common_name_id, kingdom, default_bioregion, iucn, endemic, protected_ri, habit, organ_tags)
 SPECIES_CANDIDATES: list[tuple[str, str, str, str, str, int, int, str, list[str]]] = [
     # --- PLANTAE: Dipterocarpaceae (8) ---
@@ -615,12 +615,12 @@ def process_single_species(
 
     kingdom = tax_info["kingdom"] if tax_info["kingdom"] in ("Plantae", "Animalia") else kingdom_default
     plantnet_url = (
-        f"https://identify.plantnet.org/id/k-malesia/species/{quote(sci)}/data"
+        f"https://identify.plantnet.org/id/k-world-flora/species/{quote(sci)}/data"
         if kingdom == "Plantae"
         else None
     )
 
-    endemic_note = "spesies endemik Indonesia" if endemic else "spesies asli Nusantara–Malesia"
+    endemic_note = "spesies endemik Indonesia" if endemic else "spesies asli Nusantara"
     prot_note = " Dilindungi Permen LHK P.106/2018." if protected_ri else ""
     summary_id = (
         f"{common_name_id} ({sci}) merupakan {endemic_note} dari famili {tax_info['family'] or '-'} "

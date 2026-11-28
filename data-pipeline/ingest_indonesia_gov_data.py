@@ -6,7 +6,7 @@ Queries live endpoints (strictly HTTP 200 verified hosts, zero dead hosts):
      + datasets (`https://api.gbif.org/v1/dataset/search?publishingCountry=ID`) -> all real ID publishers
   3. Verified Data Sources Registry (HTTP HEAD/GET verified live):
      BRIN RIN, ELSA BRIN, GBIF Indonesia, NCBI GenBank, iNaturalist,
-     Pl@ntNet Malesia, BGSi Kemenkes, Satu Data KemenLH, Portal Data KKP.
+     Pl@ntNet, BGSi Kemenkes, Satu Data KemenLH, Portal Data KKP.
 
 Writes structured JSON cache to `data-pipeline/.cache/indonesia_gov_data.json`.
 """
@@ -234,15 +234,15 @@ def verify_data_sources(client: httpx.Client) -> list[dict[str, Any]]:
             "notes_en": "Verified species photography and Indonesian vernacular taxonomy via the iNaturalist API.",
         },
         {
-            "id": "plantnet-malesia",
-            "name": "Pl@ntNet Flora Malesia",
+            "id": "plantnet",
+            "name": "Pl@ntNet Flora",
             "region": "ASEAN",
             "api_type": "REFERENCE_PORTAL",
-            "endpoint_url": "https://identify.plantnet.org/id/k-malesia/species",
-            "portal_url": "https://identify.plantnet.org/id/k-malesia/species",
+            "endpoint_url": "https://identify.plantnet.org/id/k-world-flora/species",
+            "portal_url": "https://identify.plantnet.org/id/k-world-flora/species",
             "license": "CC-BY-SA",
-            "notes_id": "Referensi determinasi morfologi organ tumbuhan (daun, bunga, buah, kulit batang) untuk kawasan floristik Malesia.",
-            "notes_en": "Organ-based botanical identification reference covering the Malesian floristic region.",
+            "notes_id": "Referensi determinasi morfologi organ tumbuhan (daun, bunga, buah, kulit batang) untuk kawasan floristik Nusantara.",
+            "notes_en": "Organ-based botanical identification reference covering the Indonesian and tropical floristic region.",
         },
         {
             "id": "bgsi-kemenkes",

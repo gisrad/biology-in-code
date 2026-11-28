@@ -47,7 +47,7 @@ Seluruh artefak v2.0 (`worker/schema.sql`, `worker/seed_01..05.sql`, `backend/da
 | `gbif-indonesia` | GBIF Indonesia | GLOBAL | `OPEN_JSON_API` | `https://api.gbif.org/v1/occurrence/search` | CC0 / CC-BY 4.0 |
 | `ncbi-genbank` | NCBI GenBank (E-utilities) | GLOBAL | `OPEN_FASTA_API` | `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi` | Public Domain (INSDC) |
 | `inaturalist` | iNaturalist Taxa & Photos API | GLOBAL | `OPEN_JSON_API` | `https://api.inaturalist.org/v1/taxa` | CC0 / CC-BY / CC-BY-NC (per foto) |
-| `plantnet-malesia` | Pl@ntNet Flora Malesia | ASEAN | `REFERENCE_PORTAL` | `https://identify.plantnet.org/id/k-malesia/species` | CC-BY-SA |
+| `plantnet` | Pl@ntNet Flora | ASEAN | `REFERENCE_PORTAL` | `https://identify.plantnet.org/id/k-world-flora/species` | CC-BY-SA |
 | `bgsi-kemenkes` | BGSi — Kemenkes RI | ID | `GOV_PORTAL` | `https://bgsi.kemkes.go.id` | Kementerian Kesehatan RI |
 | `satudata-kemenlh` | Satu Data Lingkungan Hidup (KemenLH) | ID | `GOV_PORTAL` | `https://satudata.kemenlh.go.id` | Satu Data Indonesia |
 | `portaldata-kkp` | Portal Data KKP | ID | `GOV_PORTAL` | `https://portaldata.kkp.go.id` | Satu Data Indonesia |
