@@ -39,31 +39,33 @@ export default function ResearchInfra() {
         </h2>
       </div>
 
-      <div className="mt-10 grid gap-5 lg:grid-cols-[1.15fr_1fr]">
+      <div className="mt-10 grid gap-5 lg:grid-cols-2 lg:items-stretch">
         {/* ELSA BRIN */}
-        <article className="grid overflow-hidden rounded-[10px] bg-forest text-white sm:grid-cols-[1fr_1.1fr]">
-          <div className="relative min-h-[220px] bg-black/20">
+        <article className="flex flex-col overflow-hidden rounded-[10px] border border-forest/[0.14] bg-forest text-white">
+          <div className="relative aspect-video w-full overflow-hidden border-b border-white/[0.1] bg-white">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/labs/brin-cibinong-elsa.webp"
-              alt={t("Gedung Genomik BRIN, KST Soekarno Cibinong", "BRIN Genomics building, KST Soekarno Cibinong")}
+              alt={t("Fasilitas instrumen sekuensing Laboratorium Genom BRIN, KST Soekarno Cibinong", "BRIN Genome Sequencing Laboratory instruments, KST Soekarno Cibinong")}
               loading="lazy"
-              className="absolute inset-0 h-full w-full object-cover"
+              className="h-full w-full object-cover"
             />
           </div>
-          <div className="p-6 sm:p-8">
-            <p className="eyebrow mb-3 text-jade">{t("Lab unggulan", "Featured lab")}</p>
-            <h3 className="text-[22px] font-bold leading-tight">Laboratorium Sekuensing Genom BRIN</h3>
-            <p className="mt-1 flex items-start gap-1.5 text-[13.5px] text-white/65">
-              <MapPin size={14} className="mt-0.5 shrink-0" />
-              KST Soekarno, Cibinong, Bogor
-            </p>
-            <p className="mt-4 text-[14.5px] leading-relaxed text-white/75">
-              {t(
-                "Belum memiliki sekuens FASTA? Ajukan sekuensing sampel Anda melalui ELSA BRIN, lalu cocokkan hasilnya di BIO.",
-                "No FASTA sequence yet? Request sequencing of your sample through ELSA BRIN, then match the result in BIO.",
-              )}
-            </p>
+          <div className="flex flex-1 flex-col justify-between p-6 sm:p-7">
+            <div>
+              <p className="eyebrow mb-2.5 text-jade">{t("Lab unggulan", "Featured lab")}</p>
+              <h3 className="text-[22px] font-bold leading-tight">Laboratorium Sekuensing Genom BRIN</h3>
+              <p className="mt-1.5 flex items-start gap-1.5 text-[13.5px] text-white/65">
+                <MapPin size={14} className="mt-0.5 shrink-0" />
+                KST Soekarno, Cibinong, Bogor
+              </p>
+              <p className="mt-3.5 text-[14.5px] leading-relaxed text-white/75">
+                {t(
+                  "Belum memiliki sekuens FASTA? Ajukan sekuensing sampel Anda melalui ELSA BRIN, lalu cocokkan hasilnya di BIO.",
+                  "No FASTA sequence yet? Request sequencing of your sample through ELSA BRIN, then match the result in BIO.",
+                )}
+              </p>
+            </div>
             <div className="mt-6 flex flex-wrap gap-2.5">
               <a href="https://elsa.brin.go.id" target="_blank" rel="noopener noreferrer" className="btn-emerald-sm">
                 ELSA BRIN

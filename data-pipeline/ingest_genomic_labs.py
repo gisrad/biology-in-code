@@ -499,7 +499,17 @@ def try_download_and_convert_webp(
 
         if img.mode not in ("RGB", "RGBA"):
             img = img.convert("RGB")
-        if w > 960:
+        if dest_path.name == "brin-cibinong-elsa.webp" and w >= 920 and h >= 540:
+            # Remove browser URL bar, website navbar, left sidebar, and clipped bottom bar; compose 16:9
+            cropped = img.crop((262, 74, 916, 530)).convert("RGB")
+            cw, ch = cropped.size
+            scale = min(920 / cw, 512 / ch)
+            nw, nh = round(cw * scale), round(ch * scale)
+            resized = cropped.resize((nw, nh), Image.Resampling.LANCZOS)
+            img = Image.new("RGB", (960, 540), (255, 255, 255))
+            img.paste(resized, ((960 - nw) // 2, (540 - nh) // 2))
+            w, h = img.size
+        elif w > 960:
             new_h = int(round(h * (960.0 / w)))
             img = img.resize((960, new_h), Image.Resampling.LANCZOS)
             w, h = img.size
