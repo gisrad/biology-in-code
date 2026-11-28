@@ -1,0 +1,18 @@
+{
+  "name": "bio-transbulent-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/worker.test.mjs",
+    "dev": "wrangler dev --port 8787 --local-protocol https",
+    "dry-run": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "typescript": "^5.8.0",
+    "wrangler": "^4.169.0"
+  }
+}

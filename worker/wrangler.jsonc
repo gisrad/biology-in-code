@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bio-transbulent",
+  "main": "src/index.ts",
+  "account_id": "93020c02a7ce9d66a15b7569a2413bb2",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "bio.transbulent.id/*",
+      "zone_name": "transbulent.id"
+    },
+    {
+      "pattern": "bio.transbulent.id",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "../frontend/out",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "404-page"
+  },
+  "vars": {
+    "APP_VERSION": "1.0.0"
+  }
+}

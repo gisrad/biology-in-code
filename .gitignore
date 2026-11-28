@@ -5,9 +5,12 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
-# Node / Next.js
+# Node / Next.js / Wrangler
 node_modules/
+worker/.wrangler/
+.wrangler/
 frontend/.next/
+frontend/.next-export/
 frontend/out/
 frontend/tsconfig.tsbuildinfo
 .env
