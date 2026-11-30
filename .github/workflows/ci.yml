@@ -26,6 +26,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
 
+      - name: Rebuild SQLite v2 database from committed D1 seeds
+        run: python data-pipeline/rebuild_sqlite_from_seeds.py
+
       - name: Run pytest suite
         run: pytest -v backend/tests
 
@@ -86,6 +89,9 @@ jobs:
       - name: TypeScript typecheck
         working-directory: worker
         run: npm run typecheck
+
+      - name: Rebuild SQLite v2 database from committed D1 seeds
+        run: python3 data-pipeline/rebuild_sqlite_from_seeds.py
 
       - name: Run Worker Edge API test suite
         working-directory: worker
