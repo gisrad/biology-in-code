@@ -855,13 +855,21 @@ export function IdentifikasiStudio() {
                                 )}
                               </div>
 
-                              <Link
-                                href={`/spesies?id=${encodeURIComponent(m.slug)}`}
-                                className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
-                              >
-                                {t('Lihat Spesies', 'Open Species')}
-                                <ArrowUpRight className="h-3.5 w-3.5" />
-                              </Link>
+                              <div className="flex flex-wrap items-center gap-3">
+                                <Link
+                                  href={`/struktur?species=${encodeURIComponent(m.slug)}`}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-forest/75 hover:text-brand hover:underline"
+                                >
+                                  {t('Struktur 3D →', '3D Structure →')}
+                                </Link>
+                                <Link
+                                  href={`/spesies?id=${encodeURIComponent(m.slug)}`}
+                                  className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
+                                >
+                                  {t('Lihat Spesies', 'Open Species')}
+                                  <ArrowUpRight className="h-3.5 w-3.5" />
+                                </Link>
+                              </div>
                             </div>
                           </div>
                         </div>

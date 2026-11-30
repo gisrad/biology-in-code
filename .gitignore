@@ -12,6 +12,7 @@ worker/.wrangler/
 frontend/.next/
 frontend/.next-export/
 frontend/out/
+frontend/public/vendor/molstar/
 frontend/tsconfig.tsbuildinfo
 .env
 .env.local

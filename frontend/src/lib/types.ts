@@ -34,6 +34,7 @@ export interface HealthCounts {
   genomic_labs: number;
   brin_datasets: number;
   id_publishers: number;
+  protein_structures?: number;
 }
 
 export interface HealthResponse {
@@ -338,4 +339,92 @@ export interface SpeciesFilters {
   sort?: "occurrences" | "name" | "endemic";
   limit?: number;
   offset?: number;
+}
+
+export type StructureSourceType = "PDB" | "ALPHAFOLD";
+export type StructureRelationType = "BARCODE_GENE" | "SPECIES_PROTEIN";
+
+export interface StructureDomain {
+  type: string;
+  description: string;
+  start: number;
+  end: number;
+}
+
+export interface StructureSpeciesBrief {
+  slug: string;
+  scientific_name: string;
+  common_name_id: string;
+  common_name_en?: string | null;
+  kingdom: Kingdom;
+  bioregion: Bioregion;
+  primary_photo_url: string;
+  primary_photo_thumb: string;
+  gene?: string | null;
+  accession?: string | null;
+  accession_url?: string | null;
+}
+
+export interface ProteinStructure {
+  id: string;
+  species_id: number;
+  slug: string;
+  source_type: StructureSourceType;
+  relation_type: StructureRelationType;
+  category: string;
+  pdb_id?: string | null;
+  uniprot_acc?: string | null;
+  gene_name?: string | null;
+  protein_name: string;
+  organism_name: string;
+  method?: string | null;
+  resolution_angstrom?: number | null;
+  mean_plddt?: number | null;
+  length_aa: number;
+  bcif_url: string;
+  cif_url: string;
+  pae_image_url?: string | null;
+  source_url: string;
+  uniprot_url?: string | null;
+  pubmed_doi?: string | null;
+  domains: StructureDomain[];
+  summary_id: string;
+  summary_en: string;
+  is_featured: Flag;
+  sort_order: number;
+  verified_at: string;
+  species?: StructureSpeciesBrief;
+}
+
+export interface ProteinStructureDetail extends ProteinStructure {
+  sequence_aa?: string | null;
+  url_resolution?: string;
+}
+
+export interface StructuresListResponse {
+  total: number;
+  items: ProteinStructure[];
+}
+
+export interface LiveStructureHit {
+  id: string;
+  source_type: StructureSourceType;
+  pdb_id?: string | null;
+  uniprot_acc?: string | null;
+  protein_name: string;
+  organism_name: string;
+  method?: string | null;
+  resolution_angstrom?: number | null;
+  mean_plddt?: number | null;
+  bcif_url: string;
+  cif_url: string;
+  pae_image_url?: string | null;
+  source_url: string;
+}
+
+export interface StructuresLiveResponse {
+  query: string;
+  source: string;
+  total: number;
+  items: LiveStructureHit[];
 }

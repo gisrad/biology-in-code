@@ -14,10 +14,11 @@ const ALLOWED_LOCAL_ORIGINS = new Set<string>([
 
 export const CONTENT_SECURITY_POLICY =
   "default-src 'self'; " +
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; " +
+  // 'unsafe-eval' is required by prebuilt Mol* v5 MolScript/expression codegen on /struktur
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; " +
   "style-src 'self' 'unsafe-inline'; " +
-  "img-src 'self' data: blob: https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://inaturalist-open-data.s3.amazonaws.com https://static.inaturalist.org https://upload.wikimedia.org https://thumb.wikimedia.org https://miniox.brin.go.id; " +
-  "connect-src 'self' https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://api.gbif.org https://data.brin.go.id https://cloudflareinsights.com; " +
+  "img-src 'self' data: blob: https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://inaturalist-open-data.s3.amazonaws.com https://static.inaturalist.org https://upload.wikimedia.org https://thumb.wikimedia.org https://miniox.brin.go.id https://alphafold.ebi.ac.uk; " +
+  "connect-src 'self' data: blob: https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://api.gbif.org https://data.brin.go.id https://models.rcsb.org https://files.rcsb.org https://data.rcsb.org https://search.rcsb.org https://alphafold.ebi.ac.uk https://www.ebi.ac.uk https://rest.uniprot.org https://cloudflareinsights.com; " +
   "font-src 'self' https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com; " +
   "worker-src 'self' blob:; " +
   "child-src blob:; " +

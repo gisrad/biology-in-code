@@ -13,6 +13,7 @@ interface CountRow {
   genomic_labs: number;
   brin_datasets: number;
   id_publishers: number;
+  protein_structures: number;
 }
 
 interface DataSourceRow {
@@ -40,7 +41,8 @@ export async function handleHealth(env: Env): Promise<Response> {
         (SELECT COUNT(*) FROM h3_cells WHERE resolution = 5) AS h3_r5,
         (SELECT COUNT(*) FROM genomic_labs) AS genomic_labs,
         (SELECT COUNT(*) FROM brin_datasets) AS brin_datasets,
-        (SELECT COUNT(*) FROM id_publishers) AS id_publishers`,
+        (SELECT COUNT(*) FROM id_publishers) AS id_publishers,
+        (SELECT COUNT(*) FROM protein_structures) AS protein_structures`,
     ).first<CountRow>(),
     env.DB.prepare(`SELECT value FROM meta WHERE key = ?`)
       .bind("updated_at")
@@ -61,6 +63,7 @@ export async function handleHealth(env: Env): Promise<Response> {
     genomic_labs: 0,
     brin_datasets: 0,
     id_publishers: 0,
+    protein_structures: 0,
   };
 
   const dataSources = (sourcesRes.results ?? []).map((src) => ({
@@ -93,6 +96,7 @@ export async function handleHealth(env: Env): Promise<Response> {
       genomic_labs: Number(counts.genomic_labs),
       brin_datasets: Number(counts.brin_datasets),
       id_publishers: Number(counts.id_publishers),
+      protein_structures: Number(counts.protein_structures),
     },
     data_sources: dataSources,
   });

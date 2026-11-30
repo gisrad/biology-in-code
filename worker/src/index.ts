@@ -19,6 +19,11 @@ import {
 } from "./routes/indonesia.ts";
 import { handleGetLabDetail, handleListLabs } from "./routes/labs.ts";
 import { handleGetSpeciesDetail, handleListSpecies } from "./routes/species.ts";
+import {
+  handleGetStructureDetail,
+  handleListStructures,
+  handleStructuresLive,
+} from "./routes/structures.ts";
 import { applyCorsHeaders, applySecurityHeaders } from "./security.ts";
 import { type Env, errorResponse } from "./types.ts";
 
@@ -100,6 +105,18 @@ async function routeApiRequest(
   }
   if (path === "/api/v1/phylogeny/tree" && method === "GET") {
     return handlePhylogenyTree(url, env);
+  }
+  if (path === "/api/v1/structures" && method === "GET") {
+    return handleListStructures(url, env);
+  }
+  if (path === "/api/v1/structures/live" && method === "GET") {
+    return handleStructuresLive(url);
+  }
+  if (path.startsWith("/api/v1/structures/") && method === "GET") {
+    const structId = decodeURIComponent(path.slice("/api/v1/structures/".length));
+    if (structId && !structId.includes("/")) {
+      return handleGetStructureDetail(structId, env);
+    }
   }
 
   return errorResponse(404, `Endpoint '${path}' tidak ditemukan.`);

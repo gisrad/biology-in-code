@@ -233,3 +233,47 @@ async def get_phylogeny_tree(
     return store.get_phylogeny_tree(
         kingdom=kingdom, bioregion=bioregion, has_barcode=has_barcode, q=q
     )
+
+
+@router.get("/structures")
+async def list_structures(
+    species: Optional[str] = Query(default=None),
+    source_type: Optional[str] = Query(default=None),
+    relation_type: Optional[str] = Query(default=None),
+    category: Optional[str] = Query(default=None),
+    featured: Optional[str] = Query(default=None),
+    q: Optional[str] = Query(default=None),
+    limit: int = Query(default=48, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    return store.list_structures(
+        species=species,
+        source_type=source_type,
+        relation_type=relation_type,
+        category=category,
+        featured=featured,
+        q=q,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/structures/live")
+async def search_structures_live(q: Optional[str] = Query(default=None)) -> dict[str, Any]:
+    if not q or not q.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Parameter 'q' wajib diisi (PDB ID, UniProt ID, atau nama protein/spesies).",
+        )
+    return await live_proxy.search_structures_live(q.strip())
+
+
+@router.get("/structures/{struct_id}")
+async def get_structure_detail(struct_id: str) -> dict[str, Any]:
+    detail = store.get_structure_detail(struct_id)
+    if detail is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Struktur protein '{struct_id}' tidak ditemukan.",
+        )
+    return detail

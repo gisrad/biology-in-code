@@ -109,12 +109,12 @@ def test_legacy_coupling_routes_removed(client: TestClient, target: str) -> None
 # ---------------------------------------------------------------------------
 
 
-def test_health_endpoint_exact_v2_counts(client: TestClient) -> None:
+def test_health_endpoint_exact_v3_counts(client: TestClient) -> None:
     resp = client.get("/api/v1/health")
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
-    assert data["version"] == "2.0.0"
+    assert data["version"] == "3.0.0"
     assert data["database"] == "sqlite"
     assert data["counts"]["species"] == 120
     assert data["counts"]["species_with_barcode"] == 112
@@ -124,7 +124,8 @@ def test_health_endpoint_exact_v2_counts(client: TestClient) -> None:
     assert data["counts"]["genomic_labs"] == 17
     assert data["counts"]["brin_datasets"] == 182
     assert data["counts"]["id_publishers"] == 17
-    assert len(data["data_sources"]) == 9
+    assert data["counts"]["protein_structures"] == 42
+    assert len(data["data_sources"]) == 11
     assert all(s["status"] == 200 for s in data["data_sources"])
 
 
@@ -273,7 +274,7 @@ def test_brin_datasets_and_indonesia_publishers(client: TestClient) -> None:
     pubs = client.get("/api/v1/indonesia/publishers").json()
     assert pubs["total_publishers"] == 17
     assert len(pubs["publishers"]) == 17
-    assert len(pubs["data_sources"]) == 9
+    assert len(pubs["data_sources"]) == 11
 
 
 def test_gbif_live_requires_query(client: TestClient) -> None:
@@ -358,9 +359,32 @@ def test_sqlite_query_latency_under_50ms(client: TestClient) -> None:
         ("turnover", lambda: store.get_biogeography_turnover()),
         ("labs", lambda: store.list_labs()),
         ("phylogeny", lambda: store.get_phylogeny_tree()),
+        ("structures", lambda: store.list_structures(limit=48)),
     ]
     for name, fn in checks:
         t0 = time.perf_counter()
         fn()
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         assert elapsed_ms < 50.0, f"SQLite query '{name}' took {elapsed_ms:.2f} ms (>= 50 ms)"
+
+
+def test_structures_endpoints_real_curated_integrity(client: TestClient) -> None:
+    resp = client.get("/api/v1/structures", params={"limit": 60})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] == 42
+    assert len(data["items"]) == 42
+    for st in data["items"]:
+        assert st["length_aa"] >= 80
+        assert "sequence_aa" not in st
+        assert st["bcif_url"].startswith("https://")
+        if st["relation_type"] == "BARCODE_GENE":
+            assert (st["species"].get("gene") or "").upper() != "ITS"
+
+    d_resp = client.get("/api/v1/structures/af-e2iyb3")
+    assert d_resp.status_code == 200
+    d = d_resp.json()
+    assert d["uniprot_acc"] == "E2IYB3"
+    assert d["source_type"] == "ALPHAFOLD"
+    assert len(d["domains"]) >= 1
+    assert client.get("/api/v1/structures/missing-id").status_code == 404

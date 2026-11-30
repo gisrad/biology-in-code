@@ -13,8 +13,8 @@ export default function MetricsBand() {
   const cells: Array<[string, string, string]> = [
     [v(c?.species), t("Spesies berfoto", "Photographed species"), t("foto nyata dengan atribusi fotografer", "real photos with photographer credit")],
     [v(c?.species_with_barcode), t("Barkode NCBI", "NCBI barcodes"), t("akses GenBank asli, bukan sintetis", "genuine GenBank accessions, not synthetic")],
-    [v(c?.brin_datasets), t("Dataset BRIN RIN", "BRIN RIN datasets"), t("dari data.brin.go.id", "from data.brin.go.id")],
-    [v(c?.genomic_labs), t("Lab sekuensing", "Sequencing labs"), t("Indonesia, ASEAN, internasional", "Indonesia, ASEAN, international")],
+    [v(c?.protein_structures), t("Struktur 3D", "3D structures"), t("PDB eksperimental & AlphaFold DB v6", "experimental PDB & AlphaFold DB v6")],
+    [v(c?.brin_datasets), t("Dataset BRIN RIN", "BRIN RIN datasets"), t("dari data.brin.go.id & 17 lab genom", "from data.brin.go.id & 17 genome labs")],
   ];
 
   return (

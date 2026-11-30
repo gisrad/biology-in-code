@@ -1,6 +1,7 @@
 -- Cloudflare D1 & Local SQLite Unified Schema v2.0 for bio.transbulent.id
 -- Cloudflare D1 compatible standalone DDL statements
 
+DROP TABLE IF EXISTS protein_structures;
 DROP TABLE IF EXISTS occurrences;
 DROP TABLE IF EXISTS h3_cells;
 DROP TABLE IF EXISTS species;
@@ -150,6 +151,42 @@ CREATE TABLE id_publishers (
     gbif_url TEXT NOT NULL,
     datasets_json TEXT NOT NULL
 );
+
+CREATE TABLE protein_structures (
+    id TEXT PRIMARY KEY,
+    species_id INTEGER NOT NULL REFERENCES species(id),
+    slug TEXT NOT NULL,
+    source_type TEXT NOT NULL,
+    relation_type TEXT NOT NULL,
+    category TEXT NOT NULL,
+    pdb_id TEXT,
+    uniprot_acc TEXT,
+    gene_name TEXT,
+    protein_name TEXT NOT NULL,
+    organism_name TEXT NOT NULL,
+    method TEXT,
+    resolution_angstrom REAL,
+    mean_plddt REAL,
+    length_aa INTEGER NOT NULL,
+    sequence_aa TEXT,
+    bcif_url TEXT NOT NULL,
+    cif_url TEXT NOT NULL,
+    pae_image_url TEXT,
+    source_url TEXT NOT NULL,
+    uniprot_url TEXT,
+    pubmed_doi TEXT,
+    domains_json TEXT NOT NULL,
+    summary_id TEXT NOT NULL,
+    summary_en TEXT NOT NULL,
+    is_featured INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 100,
+    verified_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_structures_species ON protein_structures(species_id);
+CREATE INDEX idx_structures_slug ON protein_structures(slug);
+CREATE INDEX idx_structures_source ON protein_structures(source_type);
+CREATE INDEX idx_structures_category ON protein_structures(category);
 
 CREATE INDEX idx_species_slug ON species(slug);
 CREATE INDEX idx_species_kingdom ON species(kingdom);

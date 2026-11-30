@@ -13,6 +13,9 @@ export default function Ticker() {
     c ? `${fmtInt(c.species_with_barcode, lang)} ${t("barkode NCBI asli", "real NCBI barcodes")}` : t("Barkode NCBI asli", "Real NCBI barcodes"),
     c ? `${fmtInt(c.occurrences, lang)} ${t("catatan GBIF Indonesia", "GBIF Indonesia records")}` : t("Catatan GBIF Indonesia", "GBIF Indonesia records"),
     c ? `${fmtInt(c.brin_datasets, lang)} ${t("dataset BRIN RIN", "BRIN RIN datasets")}` : t("Dataset BRIN RIN", "BRIN RIN datasets"),
+    c?.protein_structures
+      ? `${fmtInt(c.protein_structures, lang)} ${t("struktur 3D PDB & AlphaFold", "PDB & AlphaFold 3D structures")}`
+      : t("Struktur 3D PDB & AlphaFold", "PDB & AlphaFold 3D structures"),
     c ? `${fmtInt(c.genomic_labs, lang)} ${t("lab sekuensing terverifikasi", "verified sequencing labs")}` : t("Lab sekuensing terverifikasi", "Verified sequencing labs"),
     t("Garis Wallace · Weber · Lydekker", "Wallace · Weber · Lydekker lines"),
     state === "live"

@@ -9,6 +9,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const nextBin = require.resolve("next/dist/bin/next");
 
+const syncRes = spawnSync(process.execPath, [resolve(root, "scripts", "sync-molstar.mjs")], {
+  cwd: root,
+  stdio: "inherit",
+});
+if (syncRes.status !== 0) process.exit(syncRes.status ?? 1);
+
 for (const d of ["out", ".next-export"]) {
   const p = resolve(root, d);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });
@@ -42,6 +48,9 @@ const required = [
   "layanan-genom/index.html",
   "sumber-data/index.html",
   "metodologi/index.html",
+  "struktur/index.html",
+  "vendor/molstar/molstar.js",
+  "vendor/molstar/molstar.css",
   "icon.svg",
   "robots.txt",
   "data/indonesia-basemap-fallback.geojson",

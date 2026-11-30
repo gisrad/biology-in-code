@@ -30,6 +30,6 @@
     "not_found_handling": "404-page"
   },
   "vars": {
-    "APP_VERSION": "2.0.0"
+    "APP_VERSION": "3.0.0"
   }
 }

@@ -1,4 +1,4 @@
-# API Contract v2.0 — `bio.transbulent.id`
+# API Contract v3.0 — `bio.transbulent.id`
 
 Base URL (Edge Worker / FastAPI Parity): `/api/v1`  
 Primary Edge Storage: Cloudflare D1 (`bio-transbulent`, binding `DB`, APAC)  
@@ -10,6 +10,8 @@ Local FastAPI Parity Storage: `backend/data/bio_v2.sqlite` (`sqlite3`)
    - **Zero** `is_synthetic` dark-spot rows.
    - **Zero** `bompon` / `progo` datasets or references.
    - **Zero** unbuilt subdomain `/api/v1/coupling/*` routes.
+   - **Zero** non-Indonesia regional naming overrides in UI copy or source registry.
+   - **Strict 3D Protein Provenance**: `protein_structures` strictly separates `source_type` (`PDB` experimental vs `ALPHAFOLD` AI prediction v6), separates `relation_type` (`BARCODE_GENE` only when matched to a coding barcode locus vs `SPECIES_PROTEIN`, never mapping non-coding `ITS` as protein), and omits short `< 80 aa` fragments.
 2. **100% Real Photographs Required**:
    - Every species in `species` has at least one HTTP 200 verified photograph (`primary_photo_url` + attribution + license).
    - Every laboratory in `genomic_labs` has a verified real building/laboratory WebP photo under `/images/labs/<slug>.webp` + original `photo_source_url`.
@@ -23,18 +25,19 @@ Returns D1/SQLite table counts, latest ingestion timestamp, and verified `data_s
 ```json
 {
   "status": "ok",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "database": "cloudflare-d1",
-  "updated_at": "2026-11-28T...",
+  "updated_at": "2026-11-30T...",
   "counts": {
-    "species": 110,
-    "species_with_barcode": 75,
-    "occurrences": 1800,
-    "h3_r4": 210,
-    "h3_r5": 420,
-    "genomic_labs": 16,
-    "brin_datasets": 80,
-    "id_publishers": 17
+    "species": 120,
+    "species_with_barcode": 112,
+    "occurrences": 2871,
+    "h3_r4": 515,
+    "h3_r5": 928,
+    "genomic_labs": 17,
+    "brin_datasets": 182,
+    "id_publishers": 17,
+    "protein_structures": 42
   },
   "data_sources": [
     {
@@ -107,3 +110,18 @@ Edge-cached (5 min) live proxy to `https://api.gbif.org/v1/occurrence/search?cou
 ### `GET /api/v1/export/species.geojson`
 Query params: `kingdom`, `bioregion`, `species`.  
 Returns RFC 7946 `FeatureCollection` of real GBIF Indonesia occurrence points.
+
+---
+
+### `GET /api/v1/structures` (v3.0)
+Query params: `q`, `species` (slug), `source_type` (`PDB`|`ALPHAFOLD`), `category` (`EXPERIMENTAL_PDB`|`VENOM_DEFENSE`|`ECOLOGICAL_ENZYME`|`SENSORY_PIGMENT`|`BARCODE_PROTEIN`), `relation_type` (`BARCODE_GENE`|`SPECIES_PROTEIN`), `limit` (default 24, max 60), `offset`.
+
+Returns curated non-fragment (`length_aa >= 80`) experimental RCSB PDB crystal structures (`8`) and AlphaFold DB v6 predictions (`34`) joined to catalog species metadata (`species.common_name_id`, `species.bioregion`, `species.primary_photo_thumb`, `species.gene`). List items omit `sequence_aa` for small edge payloads.
+
+### `GET /api/v1/structures/:id` (v3.0)
+Returns full structure dossier (`domains[]` from UniProt residue annotations, `sequence_aa`, `pae_image_url`, `bcif_url`, `cif_url`, `resolution_angstrom` or `mean_plddt`).  
+For `ALPHAFOLD` structures, dynamically resolves the latest `bcifUrl`, `cifUrl`, and `paeImageUrl` from `https://alphafold.ebi.ac.uk/api/prediction/<uniprot_acc>` with 24-hour Cloudflare Edge Cache and D1 fallback against upstream version bumps.
+
+### `GET /api/v1/structures/live` (v3.0)
+Query params: `q` (required: 4-char PDB ID, UniProt accession, or keyword), `limit` (default 10, max 20).  
+Edge-cached (5 min) live proxy resolving RCSB PDB Search/Data API and EBI AlphaFold Prediction API into normalized `LiveStructureHit[]` records for instant inspection in `/struktur`.

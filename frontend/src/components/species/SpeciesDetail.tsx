@@ -8,8 +8,11 @@ import { api, ApiError } from "@/lib/api";
 import { copyText, downloadFasta, downloadGeoJson, speciesApa7, speciesBibtex } from "@/lib/citations";
 import { BIOREGION_COLOR, IUCN_STYLE, fmtDate, fmtFixed, fmtInt, isTrue, safeUrl } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
-import type { GeoJsonFeatureCollection, IucnStatus, SpeciesDetailResponse, SpeciesPhoto } from "@/lib/types";
+import type { GeoJsonFeatureCollection, IucnStatus, ProteinStructure, SpeciesDetailResponse, SpeciesPhoto } from "@/lib/types";
 import Photo from "./Photo";
+import dynamic from "next/dynamic";
+
+const MolstarViewport = dynamic(() => import("@/components/struktur/MolstarViewport"), { ssr: false });
 
 function ExtLink({ href, children, className = "btn-outline" }: { href?: string | null; children: React.ReactNode; className?: string }) {
   const u = safeUrl(href);
@@ -149,6 +152,24 @@ export default function SpeciesDetail({ slug }: { slug: string }) {
       });
     return () => ac.abort();
   }, [slug, tick]);
+
+  const [structures, setStructures] = useState<ProteinStructure[]>([]);
+  const [structLoaded, setStructLoaded] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    setPreviewOpen(false);
+    setStructLoaded(false);
+    const ac = new AbortController();
+    api
+      .structures({ species: slug, limit: 6 }, ac.signal)
+      .then((res) => setStructures(res.items))
+      .catch(() => setStructures([]))
+      .finally(() => {
+        if (!ac.signal.aborted) setStructLoaded(true);
+      });
+    return () => ac.abort();
+  }, [slug]);
 
   useEffect(() => {
     if (data?.scientific_name) document.title = `${data.common_name_id || data.scientific_name} — BIO`;
@@ -383,6 +404,91 @@ export default function SpeciesDetail({ slug }: { slug: string }) {
             <Link href="/layanan-genom" className="btn-outline mt-4">
               {t("Layanan sekuensing genom", "Genome sequencing services")}
             </Link>
+          </div>
+        )}
+      </Section>
+
+      <Section
+        title={t("Struktur Protein 3D", "3D Protein Structures")}
+        hint={
+          structures.length
+            ? t("RCSB PDB & AlphaFold DB v6 (Mol* 3D)", "RCSB PDB & AlphaFold DB v6 (Mol* 3D)")
+            : undefined
+        }
+      >
+        {!structLoaded ? (
+          <div className="card h-24 animate-pulse p-5" />
+        ) : structures.length === 0 ? (
+          <div className="card max-w-2xl p-5">
+            <p className="font-semibold">
+              {t("Belum tersedia di katalog struktur PDB / AlphaFold DB terkurasi", "Not yet in curated PDB / AlphaFold DB catalog")}
+            </p>
+            <p className="mt-1 text-[14px] leading-relaxed text-forest/70">
+              {t(
+                "Anda dapat mencari langsung di RCSB/UniProt melalui Studio Struktur 3D atau mengajukan karakterisasi sampel melalui ELSA BRIN.",
+                "Search live RCSB/UniProt records in the 3D Structure Studio or request sample sequencing through ELSA BRIN.",
+              )}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href="/struktur" className="btn-outline">
+                {t("Buka Studio Struktur 3D", "Open 3D Structure Studio")}
+              </Link>
+              <Link href="/layanan-genom" className="btn-outline">
+                {t("Layanan sekuensing ELSA BRIN", "ELSA BRIN sequencing services")}
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {structures.map((st) => (
+              <div key={st.id} className="card p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`num-mono rounded px-2 py-0.5 text-[11px] font-bold ${
+                          st.source_type === "PDB" ? "bg-forest text-jade" : "bg-sky-100 text-sky-900"
+                        }`}
+                      >
+                        {st.source_type === "PDB" ? `RCSB PDB ${st.pdb_id}` : `AlphaFold ${st.uniprot_acc}`}
+                      </span>
+                      <span className="rounded bg-canvas px-2 py-0.5 text-[11px] font-semibold text-forest/75">
+                        {st.relation_type === "BARCODE_GENE"
+                          ? t(`Produk Gen Barkode (${s.gene ?? st.gene_name})`, `Barcode Locus (${s.gene ?? st.gene_name})`)
+                          : t("Protein Fungsional Spesies", "Species Functional Protein")}
+                      </span>
+                    </div>
+                    <h3 className="mt-2 text-lg font-bold text-forest">{st.protein_name}</h3>
+                    <p className="mt-1 max-w-2xl text-[13.5px] text-forest/75">
+                      {lang === "en" ? st.summary_en : st.summary_id}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen((v) => !v)}
+                      className="btn-emerald-sm"
+                    >
+                      {previewOpen ? t("Tutup Pratinjau 3D", "Hide 3D Preview") : t("Muat Pratinjau 3D", "Load 3D Preview")}
+                    </button>
+                    <Link href={`/struktur?id=${encodeURIComponent(st.id)}`} className="btn-outline">
+                      {t("Buka di Studio 3D", "Open in 3D Studio")}
+                    </Link>
+                  </div>
+                </div>
+                {previewOpen && (
+                  <div className="mt-4">
+                    <MolstarViewport
+                      bcifUrl={st.bcif_url}
+                      cifUrl={st.cif_url}
+                      label={st.protein_name}
+                      isAlphaFold={st.source_type === "ALPHAFOLD"}
+                      heightClass="h-[380px] sm:h-[440px]"
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </Section>

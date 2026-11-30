@@ -11,10 +11,13 @@ import type {
   LabsResponse,
   OccurrencesResponse,
   PhylogenyResponse,
+  ProteinStructureDetail,
   PublishersResponse,
   SpeciesDetailResponse,
   SpeciesFilters,
   SpeciesListResponse,
+  StructuresListResponse,
+  StructuresLiveResponse,
   TurnoverResponse,
 } from "./types";
 
@@ -128,6 +131,26 @@ export const api = {
 
   gbifLive: (q: string, limit = 15, signal?: AbortSignal) =>
     request<GbifLiveResponse>("/gbif/live", { signal, params: { q, limit } }),
+
+  structures: (
+    p: {
+      species?: string;
+      source_type?: string;
+      relation_type?: string;
+      category?: string;
+      featured?: 0 | 1;
+      q?: string;
+      limit?: number;
+      offset?: number;
+    } = {},
+    signal?: AbortSignal,
+  ) => request<StructuresListResponse>("/structures", { signal, params: p }),
+
+  structureDetail: (id: string, signal?: AbortSignal) =>
+    request<ProteinStructureDetail>(`/structures/${encodeURIComponent(id)}`, { signal }),
+
+  structuresLive: (q: string, signal?: AbortSignal) =>
+    request<StructuresLiveResponse>("/structures/live", { signal, params: { q } }),
 };
 
 /** Relative URL for display / curl snippets. */

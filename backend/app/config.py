@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-APP_TITLE = "bio.transbulent.id — Indonesia Biodiversity & Bioinformatics API v2.0"
-APP_VERSION = "2.0.0"
+APP_TITLE = "bio.transbulent.id — Indonesia Biodiversity & Bioinformatics API v3.0"
+APP_VERSION = "3.0.0"
 API_PREFIX = "/api/v1"
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent

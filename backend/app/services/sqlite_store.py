@@ -184,7 +184,8 @@ class SqliteStore:
                   (SELECT COUNT(*) FROM h3_cells WHERE resolution = 5) AS h3_r5,
                   (SELECT COUNT(*) FROM genomic_labs) AS genomic_labs,
                   (SELECT COUNT(*) FROM brin_datasets) AS brin_datasets,
-                  (SELECT COUNT(*) FROM id_publishers) AS id_publishers
+                  (SELECT COUNT(*) FROM id_publishers) AS id_publishers,
+                  (SELECT COUNT(*) FROM protein_structures) AS protein_structures
                 """
             ).fetchone()
             meta = con.execute(
@@ -904,6 +905,145 @@ class SqliteStore:
             "total_species": len(rows),
             "tree": root,
         }
+
+    def _format_structure(self, row: sqlite3.Row, include_sequence: bool) -> dict[str, Any]:
+        d = dict(row)
+        out: dict[str, Any] = {
+            "id": d["id"],
+            "species_id": int(d["species_id"]),
+            "slug": d["slug"],
+            "source_type": d["source_type"],
+            "relation_type": d["relation_type"],
+            "category": d["category"],
+            "pdb_id": d["pdb_id"],
+            "uniprot_acc": d["uniprot_acc"],
+            "gene_name": d["gene_name"],
+            "protein_name": d["protein_name"],
+            "organism_name": d["organism_name"],
+            "method": d["method"],
+            "resolution_angstrom": float(d["resolution_angstrom"]) if d["resolution_angstrom"] is not None else None,
+            "mean_plddt": float(d["mean_plddt"]) if d["mean_plddt"] is not None else None,
+            "length_aa": int(d["length_aa"]),
+            "bcif_url": d["bcif_url"],
+            "cif_url": d["cif_url"],
+            "pae_image_url": d["pae_image_url"],
+            "source_url": d["source_url"],
+            "uniprot_url": d["uniprot_url"],
+            "pubmed_doi": d["pubmed_doi"],
+            "domains": _safe_json(d["domains_json"], []),
+            "summary_id": d["summary_id"],
+            "summary_en": d["summary_en"],
+            "is_featured": bool(d["is_featured"]),
+            "sort_order": int(d["sort_order"]),
+            "verified_at": d["verified_at"],
+            "species": {
+                "slug": d["slug"],
+                "scientific_name": d["scientific_name"],
+                "common_name_id": d["common_name_id"],
+                "common_name_en": d["common_name_en"],
+                "kingdom": d["kingdom"],
+                "bioregion": d["bioregion"],
+                "primary_photo_url": d["primary_photo_url"],
+                "primary_photo_thumb": d["primary_photo_thumb"],
+                "gene": d["species_gene"],
+                "accession": d["accession"],
+                "accession_url": d["accession_url"],
+            },
+        }
+        if include_sequence:
+            out["sequence_aa"] = d.get("sequence_aa")
+        return out
+
+    def list_structures(
+        self,
+        species: Optional[str] = None,
+        source_type: Optional[str] = None,
+        relation_type: Optional[str] = None,
+        category: Optional[str] = None,
+        featured: Optional[str] = None,
+        q: Optional[str] = None,
+        limit: int = 48,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        sp_c = _clean_filter(species)
+        src_c = _clean_filter(source_type)
+        rel_c = _clean_filter(relation_type)
+        cat_c = _clean_filter(category)
+        f_c = _clean_filter(featured)
+        q_c = _clean_filter(q)
+
+        clauses: list[str] = []
+        params: list[Any] = []
+        if sp_c:
+            clauses.append("LOWER(p.slug) = LOWER(?)")
+            params.append(sp_c)
+        if src_c:
+            clauses.append("UPPER(p.source_type) = UPPER(?)")
+            params.append(src_c)
+        if rel_c:
+            clauses.append("UPPER(p.relation_type) = UPPER(?)")
+            params.append(rel_c)
+        if cat_c:
+            clauses.append("UPPER(p.category) = UPPER(?)")
+            params.append(cat_c)
+        if f_c in {"1", "true"}:
+            clauses.append("p.is_featured = 1")
+        if q_c:
+            like = f"%{q_c.lower()}%"
+            clauses.append(
+                "(LOWER(p.protein_name) LIKE ? OR LOWER(p.organism_name) LIKE ? OR LOWER(s.common_name_id) LIKE ? "
+                "OR LOWER(COALESCE(p.pdb_id, '')) LIKE ? OR LOWER(COALESCE(p.uniprot_acc, '')) LIKE ? OR LOWER(COALESCE(p.gene_name, '')) LIKE ?)"
+            )
+            params.extend([like] * 6)
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._connect() as con:
+            total = con.execute(
+                f"SELECT COUNT(*) FROM protein_structures p JOIN species s ON s.id = p.species_id {where_sql}",
+                params,
+            ).fetchone()[0]
+            rows = con.execute(
+                f"""
+                SELECT p.id, p.species_id, p.slug, p.source_type, p.relation_type, p.category,
+                       p.pdb_id, p.uniprot_acc, p.gene_name, p.protein_name, p.organism_name,
+                       p.method, p.resolution_angstrom, p.mean_plddt, p.length_aa,
+                       p.bcif_url, p.cif_url, p.pae_image_url, p.source_url, p.uniprot_url,
+                       p.pubmed_doi, p.domains_json, p.summary_id, p.summary_en,
+                       p.is_featured, p.sort_order, p.verified_at,
+                       s.common_name_id, s.common_name_en, s.scientific_name, s.kingdom, s.bioregion,
+                       s.primary_photo_url, s.primary_photo_thumb, s.gene AS species_gene,
+                       s.accession, s.accession_url
+                FROM protein_structures p
+                JOIN species s ON s.id = p.species_id
+                {where_sql}
+                ORDER BY p.is_featured DESC, p.sort_order ASC, p.id ASC
+                LIMIT ? OFFSET ?
+                """,
+                [*params, limit, offset],
+            ).fetchall()
+
+        return {
+            "total": int(total),
+            "items": [self._format_structure(r, False) for r in rows],
+        }
+
+    def get_structure_detail(self, struct_id: str) -> Optional[dict[str, Any]]:
+        with self._connect() as con:
+            row = con.execute(
+                """
+                SELECT p.*, s.common_name_id, s.common_name_en, s.scientific_name, s.kingdom, s.bioregion,
+                       s.primary_photo_url, s.primary_photo_thumb, s.gene AS species_gene,
+                       s.accession, s.accession_url
+                FROM protein_structures p
+                JOIN species s ON s.id = p.species_id
+                WHERE LOWER(p.id) = LOWER(?)
+                LIMIT 1
+                """,
+                [struct_id.strip()],
+            ).fetchone()
+        if not row:
+            return None
+        return {**self._format_structure(row, True), "url_resolution": "sqlite_snapshot"}
 
 
 store = SqliteStore()

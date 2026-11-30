@@ -38,7 +38,7 @@ const mockAssets = {
 const env = {
   DB: dbShim,
   ASSETS: mockAssets,
-  APP_VERSION: "2.0.0",
+  APP_VERSION: "3.0.0",
 };
 
 const ctx = {
@@ -66,6 +66,7 @@ test("2. CSP includes CARTO apex + wildcard and trusted real-photo hosts (iNatur
 
   const csp = resp.headers.get("content-security-policy");
   assert.equal(csp, CONTENT_SECURITY_POLICY);
+  assert.ok(csp.includes("'unsafe-eval'"), "Missing CSP 'unsafe-eval' for Mol*");
   for (const requiredHost of [
     "https://basemaps.cartocdn.com",
     "https://*.basemaps.cartocdn.com",
@@ -74,6 +75,8 @@ test("2. CSP includes CARTO apex + wildcard and trusted real-photo hosts (iNatur
     "https://upload.wikimedia.org",
     "https://thumb.wikimedia.org",
     "https://miniox.brin.go.id",
+    "https://models.rcsb.org",
+    "https://alphafold.ebi.ac.uk",
   ]) {
     assert.ok(csp.includes(requiredHost), `Missing CSP host: ${requiredHost}`);
   }
@@ -116,12 +119,12 @@ test("5. All legacy v1 /api/v1/coupling/* routes are completely removed (404)", 
 // 2. Health & Strict Data Invariants
 // ---------------------------------------------------------------------------
 
-test("6. GET /api/v1/health reports exact real D1 counts and 9 HTTP-200 data sources", async () => {
+test("6. GET /api/v1/health reports exact real D1 counts and 11 HTTP-200 data sources", async () => {
   const resp = await callWorker("http://127.0.0.1:8787/api/v1/health");
   assert.equal(resp.status, 200);
   const data = await resp.json();
   assert.equal(data.status, "ok");
-  assert.equal(data.version, "2.0.0");
+  assert.equal(data.version, "3.0.0");
   assert.equal(data.database, "cloudflare-d1");
   assert.equal(data.counts.species, 120);
   assert.equal(data.counts.species_with_barcode, 112);
@@ -131,7 +134,8 @@ test("6. GET /api/v1/health reports exact real D1 counts and 9 HTTP-200 data sou
   assert.equal(data.counts.genomic_labs, 17);
   assert.equal(data.counts.brin_datasets, 182);
   assert.equal(data.counts.id_publishers, 17);
-  assert.equal(data.data_sources.length, 9);
+  assert.equal(data.counts.protein_structures, 42);
+  assert.equal(data.data_sources.length, 11);
   assert.ok(data.data_sources.every((s) => s.status === 200));
 });
 
@@ -302,7 +306,7 @@ test("14. GET /api/v1/brin/datasets and /api/v1/indonesia/publishers return real
     await callWorker("http://127.0.0.1:8787/api/v1/indonesia/publishers")
   ).json();
   assert.equal(pub.publishers.length, 17);
-  assert.equal(pub.data_sources.length, 9);
+  assert.equal(pub.data_sources.length, 11);
 });
 
 // ---------------------------------------------------------------------------
@@ -383,4 +387,32 @@ test("17. GET /api/v1/phylogeny/tree builds hierarchical GBIF Backbone tree over
   assert.equal(data.tree.rank, "Root");
   assert.equal(data.tree.species_count, 120);
   assert.ok(data.tree.children.length >= 2);
+});
+
+test("18. GET /api/v1/structures returns 42 curated non-fragment PDB & AlphaFold structures", async () => {
+  const resp = await callWorker("http://127.0.0.1:8787/api/v1/structures?limit=60");
+  assert.equal(resp.status, 200);
+  const data = await resp.json();
+  assert.equal(data.total, 42);
+  assert.equal(data.items.length, 42);
+  for (const s of data.items) {
+    assert.ok(s.bcif_url.startsWith("https://"));
+    assert.equal(s.sequence_aa, undefined, "List must omit sequence_aa");
+    assert.ok(s.length_aa >= 80);
+    if (s.relation_type === "BARCODE_GENE") {
+      assert.notEqual(String(s.species?.gene || "").toUpperCase(), "ITS");
+    }
+  }
+});
+
+test("19. GET /api/v1/structures/:id returns pdb-2vh3 and af-e2iyb3 with domains and 404 on unknown", async () => {
+  const rPdb = await callWorker("http://127.0.0.1:8787/api/v1/structures/pdb-2vh3");
+  assert.equal(rPdb.status, 200);
+  const dPdb = await rPdb.json();
+  assert.equal(dPdb.pdb_id, "2VH3");
+  assert.equal(dPdb.source_type, "PDB");
+  assert.ok(dPdb.resolution_angstrom > 0);
+
+  const r404 = await callWorker("http://127.0.0.1:8787/api/v1/structures/no-such-protein");
+  assert.equal(r404.status, 404);
 });

@@ -8,24 +8,28 @@ BIO menghubungkan spesies Indonesia berfoto, barkode DNA asli dari NCBI GenBank,
 
 - **120 spesies** (60 Plantae, 60 Animalia) dengan foto lapangan terverifikasi dan atribusi fotografer.
 - **112 barkode** dengan nomor akses NCBI GenBank asli; 8 spesies tanpa barkode ditandai kosong, bukan diisi.
+- **42 struktur protein 3D** terverifikasi (**8 eksperimental RCSB PDB** + **34 AlphaFold DB v6**) berdimensi penuh (`>= 80 aa`) dengan berkas `.bcif` aktif, matriks PAE, fokus domain UniProt, dan pemisahan jujur antara protein lokus barkode (`5`) dengan protein fungsional spesies.
 - **2.871 catatan GBIF Indonesia** dengan koordinat asli dan tautan ke gbif.org. Cakupannya hanya spesies katalog, bukan seluruh GBIF.
 - **Sel H3 R4/R5** dihitung murni dari catatan itu; tidak ada sel sintetis.
-- **182 dataset BRIN RIN**, **17 penerbit GBIF Indonesia**, dan **17 laboratorium sekuensing** (ID, ASEAN, internasional) dipimpin Laboratorium Sekuensing Genom BRIN (ELSA BRIN).
+- **182 dataset BRIN RIN**, **17 penerbit GBIF Indonesia**, **11 sumber API aktif**, dan **17 laboratorium sekuensing** (ID, ASEAN, internasional) dipimpin Laboratorium Sekuensing Genom BRIN (ELSA BRIN).
 
 Rincian sumber, cap waktu, dan lisensi: [`docs/DATA_PROVENANCE.md`](docs/DATA_PROVENANCE.md). Status langsung ada di `/sumber-data`.
 
 ## Modul
 
+Navigasi utama terstruktur rapi dalam 5 menu (`Spesies`, `Peta`, `Lab Bio ▾`, `Data RI`, `Layanan Genom`):
+
 | Modul | Rute | Fungsi |
 |---|---|---|
-| Spesies | `/spesies` | Katalog berfoto, filter, pencarian langsung GBIF, dosier spesies, FASTA, sitasi |
+| Spesies | `/spesies` | Katalog berfoto, filter, pencarian langsung GBIF, dosier spesies, FASTA, pratinjau 3D, sitasi |
 | Peta | `/peta` | Titik GBIF, kepadatan H3 dan celah sampling, garis Wallace/Weber/Lydekker, pin lab |
-| Identifikasi | `/identifikasi` | Kunci morfologi flora Nusantara dan pencocokan sekuens DNA |
+| Struktur 3D | `/struktur` | Studio **Mol\* v5** (self-hosted lazy WebGL2): 42 struktur PDB/AlphaFold, pLDDT, domain fokus, inspektor file lokal privat |
+| Identifikasi | `/identifikasi` | Kunci morfologi flora Nusantara dan pencocokan sekuens DNA (+ jembatan Struktur 3D) |
 | eDNA | `/edna` | Shannon, Simpson, Chao1, kelimpahan peringkat dari CSV |
 | Filogeni | `/filogeni` | Pohon taksonomi Kingdom hingga spesies |
 | Data RI | `/data-ri` | BRIN RIN, penerbit GBIF Indonesia, portal resmi K/L |
 | Layanan Genom | `/layanan-genom` | Direktori laboratorium sekuensing |
-| Sumber Data | `/sumber-data` | Provenans, status API, referensi REST v2, kueri BigQuery |
+| Sumber Data | `/sumber-data` | Provenans, status 11 API, referensi REST v3, kueri BigQuery |
 
 Antarmuka berbahasa Indonesia dengan sakelar ID | EN. Modul didaftarkan di [`frontend/src/lib/modules.ts`](frontend/src/lib/modules.ts); Navbar, Footer, dan Beranda membacanya. Metodologi dan rumus ada di `/metodologi`.
 
@@ -47,10 +51,10 @@ Font di-host sendiri lewat `@fontsource` (Plus Jakarta Sans, JetBrains Mono); ti
 ## Arsitektur
 
 ```
-frontend/       Next.js 15 (App Router, ekspor statis), React 19, Tailwind v4, MapLibre GL 5, deck.gl 9, Recharts
+frontend/       Next.js 15 (App Router, ekspor statis), React 19, Tailwind v4, MapLibre GL 5, deck.gl 9, Mol* 5 (lazy self-hosted), Recharts
 worker/         Cloudflare Worker + D1: API /api/v1, header keamanan, aset statis; schema.sql dan seed_*.sql
 backend/        FastAPI di atas backend/data/bio_v2.sqlite (paritas lokal dengan Worker)
-data-pipeline/  Pengambilan data nyata (GBIF, iNaturalist, NCBI, BRIN RIN, lab) dan pembangun SQLite/D1
+data-pipeline/  Pengambilan data nyata (GBIF, iNaturalist, NCBI, BRIN RIN, RCSB PDB, AlphaFold DB, lab) dan pembangun SQLite/D1
 docs/           API_CONTRACT.md, DATA_PROVENANCE.md, DEPLOY_CLOUDFLARE.md
 ```
 
@@ -86,10 +90,10 @@ cd ..\worker; npx.cmd tsc --noEmit; node --test test/*.test.mjs
 ## Deploy ke Cloudflare (Workers + D1)
 
 ```powershell
-cd frontend; npm.cmd run build:export        # → frontend\out
+cd frontend; npm.cmd run build:export        # → frontend\out (+ sync vendor/molstar lazy assets)
 cd ..\worker
 npx.cmd wrangler d1 execute bio-transbulent --remote --file=schema.sql
-# lalu seed_01 … seed_05 berurutan (--remote --file=...)
+# lalu seed_01 … seed_06 berurutan (--remote --file=...)
 npx.cmd wrangler deploy
 ```
 

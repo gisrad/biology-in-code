@@ -120,5 +120,35 @@ class LiveProxyClient:
             "items": items,
         }
 
+    async def search_structures_live(self, q: str) -> dict[str, Any]:
+        import re
+        trimmed = q.strip()
+        items: list[dict[str, Any]] = []
+        if re.fullmatch(r"[0-9][a-zA-Z0-9]{3}", trimmed):
+            pdb_up = trimmed.upper()
+            pdb_lo = trimmed.lower()
+            entry = await self._get_json(f"https://data.rcsb.org/rest/v1/core/entry/{pdb_up}", {})
+            if isinstance(entry, dict):
+                res_list = (entry.get("rcsb_entry_info") or {}).get("resolution_combined") or []
+                exptl = (entry.get("exptl") or [{}])[0]
+                items.append(
+                    {
+                        "id": f"pdb-{pdb_lo}",
+                        "source_type": "PDB",
+                        "pdb_id": pdb_up,
+                        "uniprot_acc": None,
+                        "protein_name": (entry.get("struct") or {}).get("title") or f"PDB {pdb_up}",
+                        "organism_name": "RCSB PDB Live Entry",
+                        "method": exptl.get("method") or "Experimental",
+                        "resolution_angstrom": float(res_list[0]) if res_list else None,
+                        "mean_plddt": None,
+                        "bcif_url": f"https://models.rcsb.org/v1/{pdb_lo}/full?encoding=bcif&copy_all_categories=false",
+                        "cif_url": f"https://files.rcsb.org/download/{pdb_up}.cif",
+                        "pae_image_url": None,
+                        "source_url": f"https://www.rcsb.org/structure/{pdb_up}",
+                    }
+                )
+        return {"query": trimmed, "source": "live_rcsb_alphafold", "total": len(items), "items": items}
+
 
 live_proxy = LiveProxyClient()

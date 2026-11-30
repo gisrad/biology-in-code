@@ -10,6 +10,8 @@ export interface BioModule {
   sourceNote: string;
   /** tampil di navigasi utama */
   nav?: boolean;
+  /** dikelompokkan di dropdown Lab Bio pada navbar desktop */
+  group?: "primary" | "lab" | "footer";
 }
 
 /** Registri modul aktif. Tambah modul baru di sini; Navbar, Footer, dan Beranda membacanya. */
@@ -25,6 +27,7 @@ export const BIO_MODULES: BioModule[] = [
     badgeEn: "Catalogue",
     sourceNote: "GBIF · iNaturalist · NCBI GenBank",
     nav: true,
+    group: "primary",
   },
   {
     id: "peta",
@@ -37,6 +40,20 @@ export const BIO_MODULES: BioModule[] = [
     badgeEn: "Geospatial",
     sourceNote: "GBIF Indonesia · H3",
     nav: true,
+    group: "primary",
+  },
+  {
+    id: "struktur",
+    href: "/struktur",
+    labelId: "Struktur 3D",
+    labelEn: "3D Structures",
+    descId: "Atlas protein 3D RCSB PDB & AlphaFold DB Nusantara, fokus domain residu, serta inspektor file lokal.",
+    descEn: "Indonesian RCSB PDB & AlphaFold DB 3D protein atlas, domain focus, and private local file inspector.",
+    badgeId: "Mol* 3D",
+    badgeEn: "Mol* 3D",
+    sourceNote: "RCSB PDB · AlphaFold DB · Mol*",
+    nav: true,
+    group: "lab",
   },
   {
     id: "identifikasi",
@@ -49,6 +66,7 @@ export const BIO_MODULES: BioModule[] = [
     badgeEn: "Lab",
     sourceNote: "Pl@ntNet · NCBI GenBank",
     nav: true,
+    group: "lab",
   },
   {
     id: "edna",
@@ -61,6 +79,7 @@ export const BIO_MODULES: BioModule[] = [
     badgeEn: "Studio",
     sourceNote: "Katalog spesies BIO",
     nav: true,
+    group: "lab",
   },
   {
     id: "filogeni",
@@ -73,6 +92,7 @@ export const BIO_MODULES: BioModule[] = [
     badgeEn: "Taxonomy",
     sourceNote: "GBIF Backbone",
     nav: true,
+    group: "lab",
   },
   {
     id: "data-ri",
@@ -85,6 +105,7 @@ export const BIO_MODULES: BioModule[] = [
     badgeEn: "Open data",
     sourceNote: "data.brin.go.id · GBIF",
     nav: true,
+    group: "primary",
   },
   {
     id: "layanan-genom",
@@ -97,18 +118,20 @@ export const BIO_MODULES: BioModule[] = [
     badgeEn: "Directory",
     sourceNote: "elsa.brin.go.id",
     nav: true,
+    group: "primary",
   },
   {
     id: "sumber-data",
     href: "/sumber-data",
     labelId: "Sumber Data",
     labelEn: "Data sources",
-    descId: "Provenans, status API langsung, dan referensi endpoint REST v2.",
-    descEn: "Provenance, live API status, and the v2 REST endpoint reference.",
+    descId: "Provenans, status API langsung, dan referensi endpoint REST v3.",
+    descEn: "Provenance, live API status, and the v3 REST endpoint reference.",
     badgeId: "Provenans",
     badgeEn: "Provenance",
     sourceNote: "/api/v1/health",
     nav: false,
+    group: "footer",
   },
 ];
 
