@@ -361,7 +361,7 @@ export default function MolstarViewport({
       canvas3d.setProps({
         trackball: {
           ...(canvas3d.props?.trackball ?? {}),
-          animate: next ? { name: "spin", params: { speed: 0.7 } } : { name: "off", params: {} },
+          animate: next ? { name: "spin", params: { speed: 0.16, axis: [0, -1, 0] } } : { name: "off", params: {} },
         },
       });
     }
